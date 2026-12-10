@@ -6,11 +6,21 @@
 
 GitHub Pages 公开地址：[smilingroy.github.io/jobSeeking](https://smilingroy.github.io/jobSeeking/)
 
-备用地址：[job-lens-radar.smilingroy.chatgpt.site](https://job-lens-radar.smilingroy.chatgpt.site)
-
 推送到 `main` 分支后，GitHub Actions 会自动构建并发布 GitHub Pages，工作流位于 `.github/workflows/deploy-github-pages.yml`。
 
 项目仓库：[github.com/SmilingRoy/jobSeeking](https://github.com/SmilingRoy/jobSeeking)
+
+### 发布流程
+
+`main` 的上游已设为 `github/main`，日常发布只需：
+
+```bash
+git add -A
+git commit -m "<说明>"
+git push          # 等价于 git push github main，自动触发 GitHub Pages 部署
+```
+
+仓库中的 `sites` remote 指向旧的 ChatGPT Sites 备用地址，其推送令牌已失效且不再维护，**不要推送**；该地址也从本 README 移除。
 
 网站当前只展示已识别到完整 JD 的岗位。岗位卡片保留标题、公司、薪资、经验、地区、匹配分、推荐结论、岗位职责、任职要求和 BOSS 投递链接。
 
