@@ -4,27 +4,30 @@
 
 ## 在线网站
 
-GitHub Pages 公开地址：[smilingroy.github.io/jobSeeking](https://smilingroy.github.io/jobSeeking/)
-
-推送到 `main` 分支后，GitHub Actions 会自动构建并发布 GitHub Pages，工作流位于 `.github/workflows/deploy-github-pages.yml`。
+GitHub Pages 公开地址：**[smilingroy.github.io/jobSeeking](https://smilingroy.github.io/jobSeeking/)**
 
 项目仓库：[github.com/SmilingRoy/jobSeeking](https://github.com/SmilingRoy/jobSeeking)
 
-### 发布流程
+网站只展示已识别到完整 JD 的岗位。岗位卡片保留标题、公司、薪资、经验、地区、匹配分、推荐结论、岗位职责、任职要求、采集新鲜度和 BOSS 投递链接。
+
+## 发布流程
+
+推送到 `main` 分支后，GitHub Actions 自动构建并发布 GitHub Pages，工作流位于 `.github/workflows/deploy-github-pages.yml`。
 
 `main` 的上游已设为 `github/main`，日常发布只需：
 
 ```bash
 git add -A
 git commit -m "<说明>"
-git push          # 等价于 git push github main，自动触发 GitHub Pages 部署
+git push          # 等价于 git push github main，自动触发部署
 ```
 
-仓库中的 `sites` remote 指向旧的 ChatGPT Sites 备用地址，其推送令牌已失效且不再维护，**不要推送**；该地址也从本 README 移除。
+仓库中的 `sites` remote 指向旧的 ChatGPT Sites 备用地址，令牌已失效且不再维护，**不要推送**。
+`githooks/pre-push` 会拦截误推；克隆后执行一次即可启用：
 
-已配置 `githooks/pre-push` 拦截误推到 `sites`（`git config core.hooksPath githooks`，克隆后执行一次即可启用）。
-
-网站当前只展示已识别到完整 JD 的岗位。岗位卡片保留标题、公司、薪资、经验、地区、匹配分、推荐结论、岗位职责、任职要求和 BOSS 投递链接。
+```bash
+git config core.hooksPath githooks
+```
 
 ## 当前主流程
 
@@ -35,9 +38,9 @@ git push          # 等价于 git push github main，自动触发 GitHub Pages �
   → 点击左侧岗位卡片
   → 等待右侧 JD 面板更新
   → 只滚动右侧 JD 面板并截图
-  → Vision OCR
+  → Vision OCR（macOS 本地识别）
   → 卡片信息与 JD 信息 mapping
-  → OCR 清洗和自然语言结构化
+  → OCR 清洗和规则结构化
   → matching-v2 评分
   → 按岗位 URL 去重合并
   → 写入 data/jobs.json
@@ -46,12 +49,14 @@ git push          # 等价于 git push github main，自动触发 GitHub Pages �
 
 采集器不跳转岗位详情页，减少频繁导航触发风控的概率；不读取或上传 Cookie、密码等登录凭据。单个岗位失败不会阻断整批任务。
 
+> **项目不调用任何大模型 API。** OCR 使用 macOS Vision framework，JD 结构化与评分均为本地规则算法，因此更换 AI 账号或模型不影响数据结果。
+
 ## 开发环境
 
 - macOS
 - Node.js `>=22.13.0`
 - pnpm
-- Python 3
+- Python 3（项目自带 `.venv`，OCR 测试依赖 Pillow）
 - 完整 Xcode（`scripts/ocr-vision.swift` 使用 macOS Vision framework）
 - Chrome，已登录 BOSS 直聘
 
@@ -103,8 +108,9 @@ outputs/ocr-runs/<run-id>/
   ocr/
   jobs-structured.json
   jobs-scored.json
+  jobs.json
   review-queue.json
-  report.md
+  job-report.md
 ```
 
 ## OCR 处理与评分
@@ -128,7 +134,7 @@ pnpm run ocr:process -- --run outputs/ocr-runs/<run-id>
 也可以直接处理已有 manifest：
 
 ```bash
-python3 scripts/ocr-and-score.py \
+.venv/bin/python scripts/ocr-and-score.py \
   --manifest /path/to/manifest.json \
   --ocr-dir /path/to/card-ocr \
   --detail-ocr-dir /path/to/detail-ocr
@@ -154,10 +160,16 @@ Vision OCR 结果包含文本、置信度和归一化坐标；项目仍兼容旧
 scripts/lib/site-job-contract.mjs
 ```
 
+### 岗位状态与新鲜度
+
+- `job_status` 取值为 `open` / `closed` / `expired` / `unknown`。**没有明确证据时保持 `unknown`**，不会推断为在招。
+- `last_verified_at` 取最强证据的时间戳；缺失时回退到 `collected_at`。
+- 页面对超过 30 天的岗位显示“待复核”，**这仅提示核实，不等同于岗位已关闭**。
+
 校验网站数据：
 
 ```bash
-node scripts/validate-site-jobs.mjs data/jobs.json
+pnpm run validate:data
 ```
 
 ## 网站开发
@@ -168,36 +180,31 @@ pnpm run build
 pnpm run start
 ```
 
-网站基于 Vinext、React 和 Cloudflare Workers 兼容运行时构建。Sites 配置位于 `.openai/hosting.json`，当前不使用 D1 或 R2。
+网站基于 Vinext、React 和 Cloudflare Workers 兼容运行时构建。托管配置位于 `.openai/hosting.json`，当前不使用 D1 或 R2。
 
-## 测试
+构建结果：
 
-运行全部 JavaScript 测试：
+| 产物 | 说明 |
+| --- | --- |
+| `dist/` | vinext 生产构建（服务端渲染测试依赖） |
+| `dist-gh-pages/` | GitHub Pages 静态包；岗位数据拆为独立 chunk，应用代码约 25 KB |
 
-```bash
-node --test tests/*.test.mjs
-```
+## 测试与质量门禁
 
-`tests/rendered-html.test.mjs` 依赖构建产物，先执行 `pnpm run build`，否则该用例会失败。
-
-类型检查与 Lint（两者均应为零错误）：
-
-```bash
-npx tsc --noEmit -p tsconfig.json
-pnpm run lint
-```
-
-运行 Python OCR 和 matching 测试：
+全部应为零错误/零失败：
 
 ```bash
-# 必须先激活项目虚拟环境：OCR 测试依赖 Pillow，系统 python3 通常没有安装
-source .venv/bin/activate
-PYTHONPATH=. python tests/test_ocr_pipeline.py   # 8 项
-PYTHONPATH=. python tests/test_matching_v2.py    # 6 项
+node --test tests/*.test.mjs          # 全部 JavaScript 测试
+npx tsc --noEmit -p tsconfig.json     # 类型检查
+pnpm run lint                         # ESLint
+pnpm run test:py                      # Python OCR 与 matching 测试
 ```
 
-如果出现 `ModuleNotFoundError: No module named 'PIL'`，说明当前 shell 没有使用 `.venv`，先执行
-`python3 -m venv .venv && source .venv/bin/activate && python -m pip install Pillow`。
+说明：
+
+- `tests/rendered-html.test.mjs` 依赖 `dist/`，先执行 `pnpm run build`（`pnpm test` 已自动处理）。
+- Python 测试脚本已内置 `.venv/bin/python` 路径，无需手动激活虚拟环境。
+- 若报 `ModuleNotFoundError: No module named 'PIL'`，执行 `python3 -m venv .venv && .venv/bin/pip install Pillow`。
 
 编译 Vision OCR：
 
@@ -220,16 +227,32 @@ pnpm run reclassify:directions
 pnpm run validate:data
 ```
 
+> 注意：`normalize:data` 会改写 `data/jobs.json`。若只想保持历史快照不变，请先 `--dry-run` 确认影响范围。
+
+## 浏览器数据迁移
+
+网站首屏读取打包进 bundle 的岗位数据；用户的操作状态（已查看等）单独保存在 `localStorage`。
+
+为避免本地缓存遮蔽新部署的数据，`loadPersisted()` 会在以下任一情况改用新 bundle：
+
+- 数据集内容指纹变化（岗位 ID、结论、分数、方向、在招状态）
+- 分类版本、`updated_at` 或岗位数量变化
+
+通过“导入并替换 JSON”执行的手动导入始终保持权威，不会被自动覆盖。
+
 ## 目录说明
 
 ```text
 app/                    网站页面和工作台逻辑
 capture-extension/      Chrome OCR 采集扩展
 data/                   当前岗位结构化、评分和网站展示数据
+docs/                   技术方案与产品问题清单
+githooks/pre-push       拦截误推已废弃 remote
 scripts/                OCR、采集、mapping、评分和合并脚本
 tests/                  JavaScript 和 Python 测试
 outputs/                本地采集批次，默认不纳入 Git
-.openai/hosting.json    GPT Sites 托管配置
+worker/                 Cloudflare Worker 入口
+.openai/hosting.json    ChatGPT Sites 托管配置
 ```
 
 更多变更记录见 [CHANGELOG.md](CHANGELOG.md)。
