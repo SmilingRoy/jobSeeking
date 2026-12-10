@@ -113,7 +113,26 @@ export function normalizeJob(job) {
     score_components: Array.isArray(job.score_components) ? job.score_components : [],
     risk_flags: Array.isArray(job.risk_flags) ? job.risk_flags : (Array.isArray(job.risks) ? job.risks : []),
     scoring_config_version: String(job.scoring_config_version ?? "unknown"),
+    job_status: String(job.job_status ?? "unknown"),
+    last_verified_at: String(job.last_verified_at ?? job.collected_at ?? "unknown"),
   };
+}
+
+/** Days since the job's last verified evidence timestamp, or null when unknown/invalid. */
+export function jobAgeDays(job, now = Date.now()) {
+  const stamp = Date.parse(String(job?.last_verified_at ?? ""));
+  if (Number.isNaN(stamp)) return null;
+  return Math.max(0, Math.floor((now - stamp) / 86_400_000));
+}
+
+/**
+ * Freshness bucket for display only. Stale means "re-check before applying",
+ * never "closed": a stale age is weak evidence and must not be read as closure.
+ */
+export function jobFreshness(job, { now = Date.now(), staleAfterDays = 30 } = {}) {
+  const ageDays = jobAgeDays(job, now);
+  if (ageDays === null) return { level: "unknown", ageDays: null, staleAfterDays };
+  return { level: ageDays > staleAfterDays ? "stale" : "fresh", ageDays, staleAfterDays };
 }
 
 export function validateAndNormalizePayload(payload) {

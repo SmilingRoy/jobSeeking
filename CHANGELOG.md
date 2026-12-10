@@ -1,5 +1,27 @@
 # 更新日志
 
+## 2026-12-10
+
+### 数据一致性
+
+- 新增 `scripts/normalize-site-data.mjs`（`pnpm run normalize:data`），所有岗位强制经过统一数据合同归一化，支持 `--dry-run` 且幂等。
+- 补齐 `job_status` 支持：站点合同与页面可识别该字段，`unknown` 明确表示“平台未确认在招”，不推断为开放。
+- 新增 `last_verified_at` 支持，由最强证据时间戳派生；缺失时回退到 `collected_at`。
+- 注意：本次未改写 `data/jobs.json` 数据快照（仍为还原后的历史快照，不含上述两个字段）；需要写入时运行 `pnpm run normalize:data`。
+
+### 网站
+
+- 岗位卡片与详情抽屉展示新鲜度（采集天数）与在招状态。
+- 新增“采集新鲜度”筛选（近期 / 待复核）；超过 30 天仅提示复核，不等同于已关闭。
+- 打包体积优化：岗位数据拆分为独立 chunk，应用代码由 4.3 MB 降至 25 KB，数据 chunk 可独立缓存。
+
+### 工程
+
+- `build:github-pages` 优先使用本地 `node_modules/.bin/vite`，不再依赖 PATH 中的 pnpm。
+- `package.json` 补齐 `normalize:data`、`rescore:data`、`reclassify:directions`、`test:js`、`test:py` 脚本，`test:unit` 覆盖全部 JS 测试。
+- README 明确 Python 测试需使用 `.venv`（OCR 测试依赖 Pillow），并补充数据维护脚本说明。
+- `docs/产品视角-核心待解决问题.md` 按 2026-12-10 实测数据重写，移除过时的 322/357/408 条基线。
+
 ## 2026-09-15
 
 ### 岗位网站

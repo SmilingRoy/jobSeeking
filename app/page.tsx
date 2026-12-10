@@ -2,7 +2,7 @@
 
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import jobsPayload from "../data/jobs.json";
-import { loadPersisted, loadUserStates, normalizeJob, persistDataset, updateUserState } from "./job-workbench.mjs";
+import { jobFreshness, loadPersisted, loadUserStates, normalizeJob, persistDataset, updateUserState } from "./job-workbench.mjs";
 
 type Recommendation = "优先推荐" | "可以考虑" | "谨慎评估" | "不推荐" | "信息不足";
 type UserStatus = "未查看" | "已查看" | "候选" | "已投递" | "忽略";
@@ -16,6 +16,7 @@ type Filters = {
   userStatus: "全部状态" | UserStatus;
   verification: "全部验证状态" | string;
   recruiterType: "全部招聘者" | "猎头" | "HR" | "未知";
+  freshness: "全部新鲜度" | "近期" | "待复核";
 };
 
 const bundledPayload = jobsPayload as { metadata?: Record<string, unknown>; jobs: Array<Record<string, unknown>> };
@@ -23,7 +24,18 @@ const bundledJobs = bundledPayload.jobs.map(normalizeJob) as Job[];
 const recommendationOrder: Recommendation[] = ["优先推荐", "可以考虑", "谨慎评估", "信息不足", "不推荐"];
 const visibleRecommendationOrder: Recommendation[] = ["优先推荐", "可以考虑", "不推荐"];
 const visibleUserStatuses: UserStatus[] = ["未查看", "已查看"];
-const defaultFilters: Filters = { search: "", recommendation: "全部结论", direction: "全部方向", minimumScore: 0, userStatus: "全部状态", verification: "全部验证状态", recruiterType: "全部招聘者" };
+const defaultFilters: Filters = { search: "", recommendation: "全部结论", direction: "全部方向", minimumScore: 0, userStatus: "全部状态", verification: "全部验证状态", recruiterType: "全部招聘者", freshness: "全部新鲜度" };
+
+function labelFreshness(job: Job) {
+  const { level, ageDays } = jobFreshness(job);
+  if (level === "unknown") return "采集时间未知";
+  if (level === "stale") return `已 ${ageDays} 天未复核`;
+  return ageDays === 0 ? "今天采集" : `${ageDays} 天前采集`;
+}
+
+function labelJobStatus(status: string) {
+  return { open: "在招", closed: "已关闭", expired: "已失效", unknown: "未确认" }[status] ?? status;
+}
 
 function labelVerification(status: string) {
   return { captured_jd: "完整 JD", needs_review: "待复核", unverified_index_snapshot: "公开索引待验证" }[status] ?? status;
@@ -164,7 +176,8 @@ export default function Home() {
         && (filters.minimumScore === 0 || (job.score ?? -1) >= filters.minimumScore)
         && (filters.userStatus === "全部状态" || status === filters.userStatus)
         && (filters.verification === "全部验证状态" || job.verification_status === filters.verification)
-        && (filters.recruiterType === "全部招聘者" || (filters.recruiterType === "未知" ? job.recruiter_type === "unknown" : job.recruiter_type === filters.recruiterType));
+        && (filters.recruiterType === "全部招聘者" || (filters.recruiterType === "未知" ? job.recruiter_type === "unknown" : job.recruiter_type === filters.recruiterType))
+        && (filters.freshness === "全部新鲜度" || jobFreshness(job).level === (filters.freshness === "近期" ? "fresh" : "stale"));
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
   }, [filters, jobs, userStates]);
   const counts = useMemo(() => Object.fromEntries(recommendationOrder.map((label) => [label, jobs.filter((job) => job.recommendation === label).length])), [jobs]);
@@ -196,12 +209,13 @@ export default function Home() {
         <label className="field"><span>查看状态</span><select value={filters.userStatus} onChange={(event) => updateFilter("userStatus", event.target.value as Filters["userStatus"])}><option>全部状态</option>{visibleUserStatuses.map((status) => <option key={status}>{status}</option>)}</select></label>
         <label className="field"><span>产品方向</span><select value={filters.direction} onChange={(event) => updateFilter("direction", event.target.value)}>{directions.map((direction) => <option key={direction}>{direction}</option>)}</select></label>
         <label className="field"><span>最低匹配分：{filters.minimumScore || "不限"}</span><input type="range" min="0" max="100" step="5" value={filters.minimumScore} onChange={(event) => updateFilter("minimumScore", Number(event.target.value))} /></label>
+        <label className="field"><span>采集新鲜度</span><select value={filters.freshness} onChange={(event) => updateFilter("freshness", event.target.value as Filters["freshness"])}><option>全部新鲜度</option><option>近期</option><option>待复核</option></select></label>
         <button className="reset-button" onClick={() => setFilters(defaultFilters)}>清除筛选</button>
       </aside>
       <section className="results-panel"><div className="results-toolbar"><div><p className="eyebrow">MATCHED JOBS</p><h2>岗位池 <span>{filteredJobs.length}</span></h2></div><button className="mobile-filter-button" onClick={() => setMobileFiltersOpen(true)}>筛选</button></div><div className="job-list">
         {filteredJobs.map((job) => { const status = statusFor(job.id); return <article className={`job-card ${status !== "未查看" ? "is-viewed" : ""}`} key={job.id}>
           <div className="job-card-head"><div><div className="job-title-line"><h3>{job.title}</h3><span className={`recommendation recommendation-${job.recommendation}`}>{job.recommendation}</span></div><p className="company-line">{job.company}</p></div><div className="score">{job.score === null ? "—" : job.score}<small>分</small></div></div>
-          <div className="job-meta"><span>{job.city}{job.district !== "unknown" ? ` · ${job.district}` : ""}</span><span>{job.salary}</span><span>{job.workExperience}</span></div>
+          <div className="job-meta"><span>{job.city}{job.district !== "unknown" ? ` · ${job.district}` : ""}</span><span>{job.salary}</span><span>{job.workExperience}</span><span className={`freshness freshness-${jobFreshness(job).level}`} title={`在招状态：${labelJobStatus(job.job_status)}；${jobFreshness(job).level === "stale" ? "采集时间较早，建议点开核实是否仍在招" : "时间仅为采集时间，不代表平台确认在招"}`}>{labelFreshness(job)}</span></div>
           <div className="tag-row">{(job.directions.length ? job.directions : ["方向待补充"]).map((tag: string) => <span className="tag" key={tag}>{tag}</span>)}</div><div className="job-summary">{(() => { const summary = processedCardSummary(job); return "fallback" in summary ? <p>{summary.fallback}</p> : <>{summary.responsibilities.length > 0 && <section className="job-summary-section"><strong>岗位职责</strong><ul>{summary.responsibilities.map((item) => <li key={item}>{item}</li>)}</ul></section>}{summary.requirements.length > 0 && <section className="job-summary-section"><strong>任职要求</strong><ul>{summary.requirements.map((item) => <li key={item}>{item}</li>)}</ul></section>}</>; })()}</div>
           <div className="card-actions"><select aria-label={`${job.title} 查看状态`} value={status} onChange={(event) => setStatus(job.id, event.target.value as UserStatus)}>{visibleUserStatuses.map((option) => <option key={option}>{option}</option>)}</select><a className="button button-primary" href={job.url} target="_blank" rel="noreferrer" onClick={() => status === "未查看" && setStatus(job.id, "已查看")}>前往 BOSS ↗</a></div>
         </article>; })}
@@ -210,7 +224,7 @@ export default function Home() {
     </div>
     {selectedJob && <div className="drawer-backdrop" role="presentation" onMouseDown={() => setSelectedJob(null)}><aside className="detail-drawer" role="dialog" aria-modal="true" aria-label="岗位详情" onMouseDown={(event) => event.stopPropagation()}><button className="drawer-close" onClick={() => setSelectedJob(null)} aria-label="关闭详情">×</button><p className="eyebrow">JOB EVIDENCE</p><div className="drawer-title"><div><h2>{selectedJob.title}</h2><p>{selectedJob.company}</p></div><div className={`drawer-score recommendation-${selectedJob.recommendation}`}>{selectedJob.score === null ? "—" : selectedJob.score}<small>分</small></div></div>
       <div className="drawer-recommendation">{selectedJob.recommendation} · {labelVerification(selectedJob.verification_status)} · 置信度 {selectedJob.evidence_confidence === null ? "未计算" : `${Math.round(selectedJob.evidence_confidence * 100)}%`}</div>
-      <div className="drawer-meta"><span>{selectedJob.city} · {displayValue(selectedJob.district)}</span><span>{selectedJob.salary}</span><span>招聘者：{displayValue(selectedJob.recruiter_type)}</span><span>采集：{selectedJob.pipeline}</span><span>评分：{selectedJob.scoring_config_version}</span></div>
+      <div className="drawer-meta"><span>{selectedJob.city} · {displayValue(selectedJob.district)}</span><span>{selectedJob.salary}</span><span>招聘者：{displayValue(selectedJob.recruiter_type)}</span><span>采集：{selectedJob.pipeline}</span><span>评分：{selectedJob.scoring_config_version}</span><span>在招状态：{labelJobStatus(selectedJob.job_status)}</span><span>新鲜度：{labelFreshness(selectedJob)}</span><span>最后复核：{displayValue(selectedJob.last_verified_at)}</span></div>
       <section className="drawer-section"><h3>推荐证据</h3><ul>{(selectedJob.positive_evidence.length ? selectedJob.positive_evidence : ["暂无足够正向证据"]).map((item: string) => <li key={item}>{item}</li>)}</ul></section>
       <section className="drawer-section"><h3>岗位职责</h3><p>{displayValue(selectedJob.responsibilities)}</p></section><section className="drawer-section"><h3>任职要求</h3><p>{displayValue(selectedJob.requirements)}</p></section>
       <section className="drawer-section"><h3>风险与复核</h3><ul>{[...selectedJob.risk_flags.map(riskText), ...selectedJob.review_reasons, ...selectedJob.hard_filter_reasons].map((item: string) => <li key={item}>{item}</li>)}{!selectedJob.risk_flags.length && !selectedJob.review_reasons.length && !selectedJob.hard_filter_reasons.length && <li>暂无明确风险；未知信息不等于负面。</li>}</ul></section>

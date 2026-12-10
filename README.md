@@ -160,29 +160,45 @@ pnpm run start
 
 ## 测试
 
-运行页面和核心数据测试：
+运行全部 JavaScript 测试：
 
 ```bash
-node --test tests/rendered-html.test.mjs tests/job-workbench.test.mjs
+node --test tests/*.test.mjs
 ```
 
-运行 OCR 采集测试：
-
-```bash
-node --test tests/ocr-capture.test.mjs
-```
+`tests/rendered-html.test.mjs` 依赖构建产物，先执行 `pnpm run build`，否则该用例会失败。
 
 运行 Python OCR 和 matching 测试：
 
 ```bash
-PYTHONPATH=. python3 tests/test_ocr_pipeline.py
-PYTHONPATH=. python3 tests/test_matching_v2.py
+# 必须先激活项目虚拟环境：OCR 测试依赖 Pillow，系统 python3 通常没有安装
+source .venv/bin/activate
+PYTHONPATH=. python tests/test_ocr_pipeline.py   # 8 项
+PYTHONPATH=. python tests/test_matching_v2.py    # 6 项
 ```
+
+如果出现 `ModuleNotFoundError: No module named 'PIL'`，说明当前 shell 没有使用 `.venv`，先执行
+`python3 -m venv .venv && source .venv/bin/activate && python -m pip install Pillow`。
 
 编译 Vision OCR：
 
 ```bash
 swiftc scripts/ocr-vision.swift -o /tmp/ocr-vision
+```
+
+## 数据维护脚本
+
+```bash
+# 通过统一合同归一化 data/jobs.json（补齐 job_status / last_verified_at，幂等）
+pnpm run normalize:data -- --dry-run   # 只预演，不写文件
+pnpm run normalize:data
+
+# 重新评分 / 重新分类
+pnpm run rescore:data
+pnpm run reclassify:directions
+
+# 校验网站数据
+pnpm run validate:data
 ```
 
 ## 目录说明
