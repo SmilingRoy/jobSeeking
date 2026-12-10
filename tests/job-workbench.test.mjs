@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DATASET_STORAGE_KEY, loadPersisted, loadUserStates, persistDataset, updateUserState, USER_STATE_STORAGE_KEY, validateAndNormalizePayload } from "../app/job-workbench.mjs";
+import { DATASET_STORAGE_KEY, datasetFingerprint, loadPersisted, loadUserStates, persistDataset, updateUserState, USER_STATE_STORAGE_KEY, validateAndNormalizePayload } from "../app/job-workbench.mjs";
 
 class MemoryStorage {
   values = new Map();
@@ -50,6 +50,25 @@ test("new bundled revisions replace stale legacy storage without touching user s
   updateUserState(storage, {}, "workbench-1", "已查看");
   assert.equal(loadPersisted(storage, bundled).jobs[0].id, "bundled-1");
   assert.equal(loadUserStates(storage)["workbench-1"], "已查看");
+});
+
+test("identical job counts and timestamps cannot mask swapped bundled jobs", () => {
+  const storage = new MemoryStorage();
+  const meta = { direction_taxonomy_version: "product-directions-v2.0.0", updated_at: "2026-09-20T00:00:00Z", job_count: 1 };
+  storage.setItem(DATASET_STORAGE_KEY, JSON.stringify({ metadata: meta, jobs: [job()] }));
+  const bundled = {
+    metadata: { ...meta },
+    jobs: [job({ id: "fresh-1", url: "https://www.zhipin.com/job_detail/fresh-1.html" })],
+  };
+  assert.equal(loadPersisted(storage, bundled).jobs[0].id, "fresh-1");
+});
+
+test("dataset fingerprint is stable across ordering and changes with content", () => {
+  const a = job({ id: "a", url: "https://www.zhipin.com/job_detail/a.html" });
+  const b = job({ id: "b", url: "https://www.zhipin.com/job_detail/b.html" });
+  assert.equal(datasetFingerprint([a, b]), datasetFingerprint([b, a]));
+  assert.notEqual(datasetFingerprint([a, b]), datasetFingerprint([a]));
+  assert.notEqual(datasetFingerprint([a]), datasetFingerprint([job({ id: "a", url: "https://www.zhipin.com/job_detail/a.html", recommendation: "不推荐" })]));
 });
 
 test("explicit imports stay authoritative across later bundled revisions", () => {

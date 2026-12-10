@@ -162,6 +162,35 @@ export function validateAndNormalizePayload(payload) {
   return { metadata: payload.metadata ?? {}, jobs };
 }
 
+/**
+ * Stable content fingerprint for a dataset.
+ *
+ * Version migration used to compare only timestamps and job counts, so a
+ * redeploy that swapped jobs without changing the count (or one that kept the
+ * same `updated_at` after a re-normalization) left stale data visible forever.
+ * The fingerprint hashes the sorted identity of every job plus the fields that
+ * drive card display and ranking, so any content change forces a refresh.
+ */
+export function datasetFingerprint(jobs) {
+  const rows = (Array.isArray(jobs) ? jobs : [])
+    .map((job) => [
+      String(job?.id ?? ""),
+      String(job?.recommendation ?? ""),
+      job?.score == null ? "" : String(job.score),
+      String(job?.directions ?? ""),
+      String(job?.job_status ?? ""),
+    ].join("\u0001"))
+    .sort();
+  // FNV-1a 32-bit: deterministic, dependency-free, enough to detect change.
+  let hash = 0x811c9dc5;
+  const source = rows.join("\u0002");
+  for (let index = 0; index < source.length; index += 1) {
+    hash ^= source.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${rows.length}-${hash.toString(16).padStart(8, "0")}`;
+}
+
 export function loadPersisted(storage, bundledPayload) {
   const fallback = validateAndNormalizePayload(bundledPayload);
   try {
@@ -176,11 +205,14 @@ export function loadPersisted(storage, bundledPayload) {
     if (source === "imported") return normalized;
     const bundledMeta = fallback.metadata ?? {};
     const savedMeta = normalized.metadata ?? {};
+    // Content wins over timestamps: identical counts and `updated_at` no longer
+    // mask swapped or re-scored jobs.
+    const contentChanged = datasetFingerprint(normalized.jobs) !== datasetFingerprint(fallback.jobs);
     const hasBundleRevision = bundledMeta.direction_taxonomy_version || bundledMeta.updated_at || bundledMeta.job_count !== undefined;
     const revisionChanged = (bundledMeta.direction_taxonomy_version && savedMeta.direction_taxonomy_version !== bundledMeta.direction_taxonomy_version)
       || (bundledMeta.updated_at && savedMeta.updated_at !== bundledMeta.updated_at)
       || (bundledMeta.job_count !== undefined && savedMeta.job_count !== bundledMeta.job_count);
-    return hasBundleRevision && revisionChanged ? fallback : normalized;
+    return contentChanged || (hasBundleRevision && revisionChanged) ? fallback : normalized;
   } catch {
     return fallback;
   }

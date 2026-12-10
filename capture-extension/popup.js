@@ -1,5 +1,5 @@
 const status = document.querySelector("#status");
-let timer;
+let timer; // 轮询状态的定时器句柄；保留以便页面卸载时可 clearInterval
 
 function render(value) {
   if (!value) return;
@@ -27,3 +27,5 @@ document.querySelector("#stop").addEventListener("click", async () => {
 
 refresh();
 timer = setInterval(refresh, 2000);
+// 弹窗关闭后停止轮询，避免后台继续无谓的定时请求。
+window.addEventListener("unload", () => clearInterval(timer));

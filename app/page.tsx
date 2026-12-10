@@ -159,10 +159,6 @@ export default function Home() {
 
   const statusFor = (jobId: string): UserStatus => visibleUserStatuses.includes(userStates[jobId]) ? userStates[jobId] : "未查看";
   const setStatus = (jobId: string, status: UserStatus) => setUserStates((current) => updateUserState(window.localStorage, current, jobId, status) as Record<string, UserStatus>);
-  const openJob = (job: Job) => {
-    if (statusFor(job.id) === "未查看") setStatus(job.id, "已查看");
-    setSelectedJob(job);
-  };
 
   const directions = useMemo(() => ["全部方向", ...Array.from(new Set(jobs.flatMap((job) => job.directions))).filter(Boolean).sort()], [jobs]);
   const filteredJobs = useMemo(() => {

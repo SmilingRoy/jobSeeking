@@ -22,6 +22,8 @@ git push          # 等价于 git push github main，自动触发 GitHub Pages �
 
 仓库中的 `sites` remote 指向旧的 ChatGPT Sites 备用地址，其推送令牌已失效且不再维护，**不要推送**；该地址也从本 README 移除。
 
+已配置 `githooks/pre-push` 拦截误推到 `sites`（`git config core.hooksPath githooks`，克隆后执行一次即可启用）。
+
 网站当前只展示已识别到完整 JD 的岗位。岗位卡片保留标题、公司、薪资、经验、地区、匹配分、推荐结论、岗位职责、任职要求和 BOSS 投递链接。
 
 ## 当前主流程
@@ -177,6 +179,13 @@ node --test tests/*.test.mjs
 ```
 
 `tests/rendered-html.test.mjs` 依赖构建产物，先执行 `pnpm run build`，否则该用例会失败。
+
+类型检查与 Lint（两者均应为零错误）：
+
+```bash
+npx tsc --noEmit -p tsconfig.json
+pnpm run lint
+```
 
 运行 Python OCR 和 matching 测试：
 

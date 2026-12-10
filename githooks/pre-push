@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# 阻止误推到已废弃的 `sites` remote（ChatGPT Sites 备用地址，令牌已失效）。
+# 通过 `git config core.hooksPath githooks` 启用。
+#
+# Git 以参数传入远端名和 URL：$1 = remote name, $2 = remote URL。
+
+remote_name="$1"
+remote_url="$2"
+
+case "$remote_name:$remote_url" in
+  sites:*|*chatgpt-team.site*|*appgprj_*)
+    echo "✗ 拒绝推送到 '${remote_name}'（${remote_url}）" >&2
+    echo "  该地址指向已废弃的 ChatGPT Sites，令牌已失效且不再维护。" >&2
+    echo "  请改用：git push（已跟踪 github/main，自动部署 GitHub Pages）" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

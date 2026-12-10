@@ -22,10 +22,6 @@ async function clearCheckpoint() {
   await chrome.storage.local.remove(CHECKPOINT_KEY);
 }
 
-async function loadGlobalSeen() {
-  const value = await chrome.storage.local.get(GLOBAL_SEEN_KEY);
-  return new Set(Array.isArray(value[GLOBAL_SEEN_KEY]) ? value[GLOBAL_SEEN_KEY] : []);
-}
 
 async function saveGlobalSeen(seen) {
   await chrome.storage.local.set({ [GLOBAL_SEEN_KEY]: [...seen].slice(-10000) });
@@ -91,17 +87,6 @@ async function collectPage(tabId, previousKey = "") {
   return result;
 }
 
-async function waitForTab(tabId, url) {
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    const tab = await chrome.tabs.get(tabId);
-    if (tab.status === "complete" && (!url || tab.url === url || tab.url?.includes("/job_detail/"))) {
-      await delay(1200);
-      return tab;
-    }
-    await delay(500);
-  }
-  throw new Error("页面加载超时");
-}
 
 async function collect(tab, limit, resume = null) {
   const run = await post("/runs", resume?.run_id ? { run_id: resume.run_id } : {});

@@ -1,5 +1,25 @@
 # 更新日志
 
+## 2026-12-10（第二轮巡检修复）
+
+### 数据正确性
+
+- 修复浏览器陈旧数据遮蔽新部署岗位的缺陷：数据集迁移此前只比对时间戳与岗位数，岗位被替换但数量不变时会继续展示旧数据。
+- 新增 `datasetFingerprint()` 内容指纹（岗位 ID、推荐结论、分数、方向、在招状态），内容变化即强制刷新，并补充对应回归测试。
+
+### 工程与流程
+
+- `build` / `test` 不再硬编码 `pnpm`，统一通过 `scripts/run-build.mjs` 调用本地 `node_modules/.bin/vinext`。
+- Python 测试脚本统一使用 `.venv/bin/python`，无需手动激活虚拟环境。
+- `lint` 排除 `dist-gh-pages`、`work`、`outputs` 等构建与本地产物，恢复为零告警。
+- 引入 `@cloudflare/workers-types`（对齐 wrangler 4.92 的 peer 要求）与 `env.d.ts`，`tsc --noEmit` 首次零错误。
+- 新增 `githooks/pre-push` 拦截误推已废弃的 `sites` remote。
+
+### 清理
+
+- 移除页面中未使用的 `openJob()`。
+- 移除采集扩展中未调用的 `loadGlobalSeen()`、`waitForTab()`；popup 定时器在关闭时清理。
+
 ## 2026-12-10
 
 ### 数据一致性
