@@ -40,7 +40,7 @@
 - `build:github-pages` 优先使用本地 `node_modules/.bin/vite`，不再依赖 PATH 中的 pnpm。
 - `package.json` 补齐 `normalize:data`、`rescore:data`、`reclassify:directions`、`test:js`、`test:py` 脚本，`test:unit` 覆盖全部 JS 测试。
 - README 明确 Python 测试需使用 `.venv`（OCR 测试依赖 Pillow），并补充数据维护脚本说明。
-- `docs/产品视角-核心待解决问题.md` 按 2026-12-10 实测数据重写，移除过时的 322/357/408 条基线。
+- `docs/产品视角-核心待解决问题.md` 曾按实测数据重写；该文档已废弃删除，原先记录的阻塞项以本更新日志为准。
 
 ## 2026-09-15
 
