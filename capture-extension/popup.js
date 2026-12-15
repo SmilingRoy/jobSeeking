@@ -28,19 +28,31 @@ async function saveThreshold() {
 }
 
 async function refresh() {
-  const favoriteValue = await chrome.runtime.sendMessage({ type: "favorite_status" });
-  renderFavorite(favoriteValue);
+  try {
+    const favoriteValue = await chrome.runtime.sendMessage({ type: "favorite_status" });
+    renderFavorite(favoriteValue);
+  } catch {
+    /* 后台服务尚未就绪时忽略，下次轮询重试 */
+  }
 }
 
 document.querySelector("#favoriteStart").addEventListener("click", async () => {
-  await saveThreshold();
-  const response = await chrome.runtime.sendMessage({ type: "favorite_start", limit: document.querySelector("#favoriteLimit").value });
-  favoriteStatus.textContent = response.ok ? "已启动，正在收藏…" : `启动失败：${response.error}`;
+  try {
+    await saveThreshold();
+    const response = await chrome.runtime.sendMessage({ type: "favorite_start", limit: document.querySelector("#favoriteLimit").value });
+    favoriteStatus.textContent = response?.ok ? "已启动，正在收藏…" : `启动失败：${response?.error || "后台未响应"}`;
+  } catch (error) {
+    favoriteStatus.textContent = `启动失败：${error?.message || error}`;
+  }
   await refresh();
 });
 document.querySelector("#favoriteStop").addEventListener("click", async () => {
-  await chrome.runtime.sendMessage({ type: "favorite_stop" });
-  favoriteStatus.textContent = "已请求停止，当前岗位完成后暂停";
+  try {
+    await chrome.runtime.sendMessage({ type: "favorite_stop" });
+    favoriteStatus.textContent = "已请求停止，当前岗位完成后暂停";
+  } catch (error) {
+    favoriteStatus.textContent = `停止失败：${error?.message || error}`;
+  }
   await refresh();
 });
 favoriteThreshold.addEventListener("change", saveThreshold);

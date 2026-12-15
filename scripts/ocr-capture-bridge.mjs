@@ -169,8 +169,8 @@ const server = http.createServer(async (request, response) => {
         return send(response, 200, { run_id: run.runId, job_count: run.manifest.jobs.length, manifest: run.manifest });
       }
       const input = await body(request);
-      const job = upsertFavoriteJob(run.manifest, input.job || input);
-      job.result = input.result || { state: "unknown" };
+      const incoming = { ...(input.job || input), result: input.result || (input.job?.result) || { state: "unknown" } };
+      const job = upsertFavoriteJob(run.manifest, incoming);
       await atomicWriteJson(join(run.runDir, "manifest.json"), run.manifest);
       return send(response, 201, { run_id: run.runId, job });
     }

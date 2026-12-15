@@ -127,6 +127,16 @@ function waitFor(condition, timeoutMs, intervalMs = 150) {
   });
 }
 
+// 判断右侧详情面板是否显示目标岗位（标题出现在面板文本里即可）。
+function detailPanelHasJob(link) {
+  const scope = favoriteScope();
+  if (!scope) return false;
+  const hint = (link.closest("li, article, .job-card, .job-list-item, .job-card-wrapper") || link).innerText || "";
+  const title = String(hint).replace(/\s+/g, " ").trim().split(" ")[0];
+  if (!title) return false;
+  return (scope.innerText || "").includes(title);
+}
+
 async function favoriteCurrentJob() {
   const button = await waitFor(() => Boolean(findFavoriteButton()), 5000) && findFavoriteButton();
   if (!button) return { ok: false, state: "no_favorite_button" };
@@ -200,13 +210,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       let attempt = 0;
       const tryClick = () => {
         attempt += 1;
+        // 右侧面板可能已经显示着该岗位（例如列表默认选中第一项，或用户刚看过），
+        // 此时点击后整页文本不变，不应判为加载失败。
         const before = document.body?.innerText || "";
+        const alreadyShown = detailReady() && detailPanelHasJob(link);
         clickJob(link);
         const started = Date.now();
         let loadedAt = 0;
         const check = () => {
           const text = document.body?.innerText || "";
-          const loaded = /职位描述|岗位职责|任职要求|职位要求|工作职责/.test(text) && text !== before;
+          const detailNow = detailPanelText();
+          const loaded = /职位描述|岗位职责|任职要求|职位要求|工作职责/.test(text)
+            && (text !== before || (alreadyShown && detailNow.length > 0));
           if (loaded && !loadedAt) loadedAt = Date.now();
           const stable = loadedAt && Date.now() - loadedAt >= 700;
           if (stable) {
