@@ -99,6 +99,26 @@ pnpm run ocr:status
 
 控制命令由扩展定时领取，最多约 30 秒生效。长批量采集支持失败重试、页面去重、断点恢复和阶段性冷却；Chrome 需要保持运行，当前标签页需要保持在 BOSS 岗位列表。
 
+### 自动收藏
+
+在 BOSS 岗位列表页，扩展可按当前页面的岗位自动点「收藏」（`.op-btn-like`），不发起沟通、不发送任何消息。仅在 BOSS 岗位列表页生效，只作用于当前页面上显示的岗位。
+
+- 点击前先判断是否已收藏，已收藏会跳过，不会把已收藏点成取消收藏
+- 点击后轮询确认收藏状态，未确认的不重复点击并记为失败
+- 已收藏的岗位跨轮次去重，记录在扩展本地存储和 `outputs/favorite-runs/` 中
+- 每个岗位之间随机停顿（约 5–12 秒），结束一个页面后翻页继续
+
+扩展弹窗中的「自动收藏」区块，或本地控制命令：
+
+```bash
+pnpm run favorite:start -- --limit 20   # 收藏 20 个岗位后停止（0 表示持续到列表结束）
+pnpm run favorite:status                # 查看收藏进度（新收藏 / 已收藏 / 失败）
+```
+
+收藏结果写入 `outputs/favorite-runs/<run-id>/manifest.json`，每个岗位记录 `result.state`：`favorited` / `already` / `no_favorite_button` / `favorite_unconfirmed` / `detail_not_loaded` / `error`。
+
+收藏批次不会写入 `data/jobs.json`，也不会同步到网站（GitHub Pages）；它只记录收藏动作的结果。
+
 每次采集生成独立批次：
 
 ```text

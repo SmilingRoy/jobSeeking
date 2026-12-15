@@ -60,6 +60,60 @@ function clickJob(link) {
   link.click();
 }
 
+// 收藏按钮位于右侧岗位详情面板内；BOSS 不同版本可能把详情放在 .job-detail-box 或页面其他容器里。
+function favoriteScope() {
+  return document.querySelector(".job-detail-box")
+    || document.querySelector(".job-detail-container")
+    || document.querySelector(".job-detail")
+    || null;
+}
+
+function findFavoriteButton() {
+  const scope = favoriteScope() || document;
+  return scope.querySelector(".op-btn-like")
+    || scope.querySelector(".btn-like")
+    || scope.querySelector('[class*="btn-like"]');
+}
+
+// 与 Boss-Plus 的经验一致：active 类、aria-pressed、或文案里出现“已收藏/已感兴趣/取消收藏”都算已收藏。
+function isFavorited(button) {
+  if (!button) return false;
+  const text = (button.textContent || "").replace(/\s+/g, "");
+  return button.classList.contains("active")
+    || button.getAttribute("aria-pressed") === "true"
+    || /已收藏|已感兴趣|取消收藏/.test(text);
+}
+
+function detailReady() {
+  return Boolean(favoriteScope() && findFavoriteButton());
+}
+
+function waitFor(condition, timeoutMs, intervalMs = 150) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const check = () => {
+      if (condition()) return resolve(true);
+      if (Date.now() - started >= timeoutMs) return resolve(false);
+      setTimeout(check, intervalMs);
+    };
+    check();
+  });
+}
+
+async function favoriteCurrentJob() {
+  const button = await waitFor(() => Boolean(findFavoriteButton()), 5000) && findFavoriteButton();
+  if (!button) return { ok: false, state: "no_favorite_button" };
+  if (isFavorited(button)) return { ok: true, state: "already" };
+  button.scrollIntoView({ block: "center", behavior: "instant" });
+  button.click();
+  // 点击后轮询确认变为已收藏态；未确认不重复点击，避免把已收藏点成取消收藏。
+  const confirmed = await waitFor(() => isFavorited(findFavoriteButton()), 3000);
+  return confirmed
+    ? { ok: true, state: "favorited" }
+    : { ok: false, state: "favorite_unconfirmed" };
+}
+
+
 function listScroller() {
   const candidates = [...document.querySelectorAll("*")].filter((element) => {
     const rect = element.getBoundingClientRect();
@@ -141,6 +195,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       };
       tryClick();
     }
+  }
+  else if (message.type === "detail_state") {
+    sendResponse({ ready: detailReady(), favorited: isFavorited(findFavoriteButton()) });
+  }
+  else if (message.type === "favorite_job") {
+    favoriteCurrentJob().then(sendResponse);
+    return true;
   }
   else if (message.type === "scroll_detail_page") {
     const scroller = detailScroller();

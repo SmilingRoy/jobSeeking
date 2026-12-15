@@ -92,3 +92,33 @@ export function decodeImageData(value) {
   if (!match) throw new Error("图片必须是 data:image/png 或 data:image/jpeg base64 数据");
   return { extension: match[1].toLowerCase() === "png" ? "png" : "jpg", bytes: Buffer.from(match[2], "base64") };
 }
+
+/** Upsert a favorite-run job record, keyed by canonical BOSS URL. */
+export function upsertFavoriteJob(manifest, incoming) {
+  const url = canonicalizeBossUrl(incoming.url);
+  if (!url) throw new Error("仅支持具体 BOSS job_detail URL");
+  const existing = manifest.jobs.find((job) => job.url === url);
+  const state = incoming.result?.state || existing?.result?.state || "unknown";
+  const job = {
+    sequence: existing?.sequence ?? incoming.sequence ?? manifest.jobs.length + 1,
+    url,
+    title_hint: String(incoming.title_hint || existing?.title_hint || "").slice(0, 200),
+    result: incoming.result || existing?.result || { state: "unknown" },
+    favorited_at: state === "favorited" ? (existing?.favorited_at || new Date().toISOString()) : (existing?.favorited_at || null),
+  };
+  if (existing) Object.assign(existing, job);
+  else manifest.jobs.push(job);
+  manifest.jobs.sort((a, b) => a.sequence - b.sequence);
+  return job;
+}
+
+/** URLs already confirmed as favorited across all favorite runs. */
+export function favoriteSeenUrlsFromManifests(manifests) {
+  const urls = new Set();
+  for (const manifest of manifests) {
+    for (const job of manifest.jobs || []) {
+      if (job.result?.state === "favorited" || job.result?.state === "already") urls.add(job.url);
+    }
+  }
+  return urls;
+}

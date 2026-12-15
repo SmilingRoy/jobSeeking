@@ -36,7 +36,9 @@
     "rescore:data": "node scripts/rescore-site-data.mjs",
     "reclassify:directions": "python3 scripts/reclassify-product-directions.py",
     "test:js": "node --test tests/*.test.mjs",
-    "test:py": "PYTHONPATH=. .venv/bin/python tests/test_ocr_pipeline.py && PYTHONPATH=. .venv/bin/python tests/test_matching_v2.py"
+    "test:py": "PYTHONPATH=. .venv/bin/python tests/test_ocr_pipeline.py && PYTHONPATH=. .venv/bin/python tests/test_matching_v2.py",
+    "favorite:start": "node scripts/ocr-control.mjs favorite-start",
+    "favorite:status": "node scripts/ocr-control.mjs favorite-status"
   },
   "dependencies": {
     "drizzle-orm": "0.45.2",

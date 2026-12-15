@@ -5,6 +5,9 @@ import { readdir, readFile } from "node:fs/promises";
 import {
   DEFAULT_RUNS_DIR,
   atomicWriteJson,
+  favoriteSeenUrlsFromManifests,
+  safeRunId,
+  upsertFavoriteJob,
   createRun,
   decodeImageData,
   loadRun,
@@ -14,7 +17,47 @@ import {
 
 const port = Number(process.env.OCR_BRIDGE_PORT || 4318);
 const runsRoot = resolve(process.env.OCR_RUNS_DIR || DEFAULT_RUNS_DIR);
+const favoriteRoot = resolve(process.env.FAVORITE_RUNS_DIR || "outputs/favorite-runs");
 const control = { pending: null, active: false, run_id: null, target: 0, count: 0, phase: "idle", message: "" };
+const favoriteControl = { active: false, run_id: null, target: 0, count: 0, favorited: 0, already: 0, failed: 0, phase: "idle", message: "" };
+
+async function createFavoriteRun(root, requestedRunId) {
+  const runId = requestedRunId ? safeRunId(requestedRunId) : `favorite-${Date.now()}`;
+  const runDir = join(root, runId);
+  await import("node:fs/promises").then(({ mkdir }) => mkdir(runDir, { recursive: true }));
+  if (requestedRunId) {
+    try {
+      const manifest = JSON.parse(await readFile(join(runDir, "manifest.json"), "utf8"));
+      return { runId, runDir, manifest };
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+  }
+  const manifest = { run_id: runId, source: "boss_chrome_favorite", created_at: new Date().toISOString(), jobs: [] };
+  await atomicWriteJson(join(runDir, "manifest.json"), manifest);
+  return { runId, runDir, manifest };
+}
+
+async function loadFavoriteRun(root, runId) {
+  const safeId = safeRunId(runId);
+  const runDir = join(root, safeId);
+  const manifest = JSON.parse(await readFile(join(runDir, "manifest.json"), "utf8"));
+  return { runId: safeId, runDir, manifest };
+}
+
+
+async function favoriteSeenUrls(root) {
+  const manifests = [];
+  try {
+    for (const entry of await readdir(root, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      try {
+        manifests.push(JSON.parse(await readFile(join(root, entry.name, "manifest.json"), "utf8")));
+      } catch { /* ignore incomplete run directories */ }
+    }
+  } catch { /* favorite runs directory may not exist yet */ }
+  return favoriteSeenUrlsFromManifests(manifests);
+}
 
 function send(response, status, payload) {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" });
@@ -42,12 +85,15 @@ const server = http.createServer(async (request, response) => {
       const input = await body(request);
       const target = Number(input.limit || 0);
       if (!Number.isInteger(target) || target < 0 || target > 10000) throw new Error("limit 必须是 0 到 10000 的整数，0 表示持续采集");
-      const command = { id: `command-${Date.now()}`, action: "start", limit: target, created_at: new Date().toISOString() };
+      const favorite = input.action === "favorite_start";
+      const command = { id: `command-${Date.now()}`, action: favorite ? "favorite_start" : "start", limit: target, created_at: new Date().toISOString() };
       control.pending = command;
       control.active = false;
       control.phase = "queued";
       control.target = target;
-      control.message = target ? `等待采集 ${target} 个岗位` : "等待开始持续采集";
+      control.message = favorite
+        ? (target ? `等待自动收藏 ${target} 个岗位` : "等待开始持续自动收藏")
+        : (target ? `等待采集 ${target} 个岗位` : "等待开始持续采集");
       return send(response, 202, command);
     }
     if (request.method === "POST" && url.pathname === "/commands/stop") {
@@ -65,6 +111,35 @@ const server = http.createServer(async (request, response) => {
       const input = await body(request);
       Object.assign(control, input, { pending: control.pending });
       return send(response, 200, control);
+    }
+    if (request.method === "POST" && url.pathname === "/favorite-runs") {
+      const input = await body(request);
+      const run = await createFavoriteRun(favoriteRoot, input.run_id);
+      return send(response, 201, { run_id: run.runId, manifest: run.manifest });
+    }
+    if (request.method === "GET" && url.pathname === "/favorite-runs/seen") {
+      return send(response, 200, { urls: [...await favoriteSeenUrls(favoriteRoot)] });
+    }
+    if (request.method === "GET" && url.pathname === "/favorite/status") return send(response, 200, favoriteControl);
+    if (request.method === "POST" && url.pathname === "/favorite/status") {
+      const input = await body(request);
+      Object.assign(favoriteControl, input);
+      return send(response, 200, favoriteControl);
+    }
+    const favoriteMatch = url.pathname.match(/^\/favorite-runs\/([^/]+)\/(job|finalize)$/);
+    if (favoriteMatch) {
+      const run = await loadFavoriteRun(favoriteRoot, decodeURIComponent(favoriteMatch[1]));
+      if (request.method !== "POST") return send(response, 405, { error: "method_not_allowed" });
+      if (favoriteMatch[2] === "finalize") {
+        run.manifest.finalized_at = new Date().toISOString();
+        await atomicWriteJson(join(run.runDir, "manifest.json"), run.manifest);
+        return send(response, 200, { run_id: run.runId, job_count: run.manifest.jobs.length, manifest: run.manifest });
+      }
+      const input = await body(request);
+      const job = upsertFavoriteJob(run.manifest, input.job || input);
+      job.result = input.result || { state: "unknown" };
+      await atomicWriteJson(join(run.runDir, "manifest.json"), run.manifest);
+      return send(response, 201, { run_id: run.runId, job });
     }
     if (request.method === "POST" && url.pathname === "/runs") {
       const input = await body(request);
