@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -13,17 +12,16 @@ function score(job) {
 }
 
 test("score-job-json scores list-page fields with the resume profile", () => {
-  const stored = JSON.parse(readFileSync(join(process.cwd(), "data", "jobs.json"), "utf8")).jobs[0];
   const minimal = {
-    title: stored.title,
-    job_description_raw: stored.job_description_raw,
-    workExperience: stored.workExperience,
-    education: stored.education,
-    salary: stored.salary,
-    city: stored.city,
-    district: stored.district,
-    company: stored.company,
-    verification_status: stored.verification_status,
+    title: "交易产品经理",
+    job_description_raw: "职位描述\n需求分析、方案设计、版本迭代、增长转化、交易订单履约、指标体系数据分析、A/B实验、上线迭代验证。\n任职要求\n3-5年经验，本科。",
+    workExperience: "3-5年",
+    education: "本科",
+    salary: "30-50K",
+    city: "上海",
+    district: "浦东新区",
+    company: "示例公司",
+    verification_status: "captured_jd",
   };
   const result = score(minimal);
   assert.equal(typeof result.score, "number");

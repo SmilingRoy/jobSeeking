@@ -1,5 +1,20 @@
 # 更新日志
 
+## 2026-12-15
+
+### 项目瘦身（只保留自动收藏主线）
+
+- 删除网站与 GitHub Pages 部署（`app/`、`github-pages/`、`.github/`、`dist*`、构建脚本与配置）
+- 删除 276 条历史岗位数据（`data/`）与金标准夹具（`fixtures/`）
+- 删除截图 OCR 采集脚本（Vision OCR、`ocr-and-score.py`、`ocr-process.mjs`、`run-ocr-*` 等）
+- 删除公开索引采集（`collect-public-index.mjs`、`job-index.mjs`、`run-public-index-worker.mjs`）与站点数据处理脚本
+- 删除历史目录：`examples/`、`worker/`、`db/`、`drizzle/`、`launchd/`、`docs/`、`handoff/`、`work/`、`public/`、`build/`
+- 删除 TypeScript 配置（`tsconfig.json`、`env.d.ts`）与网站依赖；`package.json` 仅保留 eslint 开发依赖
+- 删除旧评分偏好 `preferences.shanghai-pm.json` 与相关测试
+- README、README 主体改为「自动收藏」单主线
+
+保留主线：`capture-extension/`、`scripts/ocr-capture-bridge.mjs`、`ocr-control.mjs`、`score-job-json.py`、`matching_v2.py`、`product_directions.py`、`ocr_pipeline_lib.py`、`lib/ocr-capture.mjs`、`config/matching-v2/`。
+
 ## 2026-12-10（第二轮巡检修复）
 
 ### 数据正确性
