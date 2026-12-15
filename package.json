@@ -6,9 +6,10 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "favorite:start": "node scripts/ocr-control.mjs favorite-start",
-    "favorite:status": "node scripts/ocr-control.mjs favorite-status",
-    "favorite:stop": "node scripts/ocr-control.mjs favorite-stop",
+    "bridge": "node scripts/favorite-bridge.mjs",
+    "favorite:start": "node scripts/favorite-control.mjs favorite-start",
+    "favorite:status": "node scripts/favorite-control.mjs favorite-status",
+    "favorite:stop": "node scripts/favorite-control.mjs favorite-stop",
     "test:matching": "PYTHONPATH=. .venv/bin/python tests/test_matching_v2.py",
     "test:js": "node --test tests/*.test.mjs",
     "test:py": "PYTHONPATH=. .venv/bin/python tests/test_matching_v2.py",

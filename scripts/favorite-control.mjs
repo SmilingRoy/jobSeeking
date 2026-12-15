@@ -18,7 +18,7 @@ if (action === "favorite-start") {
 } else if (action === "favorite-status") {
   response = await fetch(`${bridge}/favorite/status`);
 } else {
-  throw new Error("用法：ocr-control.mjs favorite-start [--limit N] [--threshold S] | favorite-stop | favorite-status");
+  throw new Error("用法：favorite-control.mjs favorite-start [--limit N] [--threshold S] | favorite-stop | favorite-status");
 }
 const payload = await response.json();
 if (!response.ok) throw new Error(payload.error || `bridge HTTP ${response.status}`);

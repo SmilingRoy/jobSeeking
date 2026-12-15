@@ -28,13 +28,13 @@
 ```text
 capture-extension/      Chrome 扩展（自动收藏、评分角标）
 scripts/
-  ocr-capture-bridge.mjs  本地 HTTP 桥接（接收扩展请求、调用评分、存批次）
-  ocr-control.mjs         控制命令（收藏 start/stop/status）
+  favorite-bridge.mjs  本地 HTTP 桥接（接收扩展请求、调用评分、存批次）
+  favorite-control.mjs         控制命令（收藏 start/stop/status）
   score-job-json.py       单岗位评分入口（扩展调用）
   matching_v2.py          评分引擎
   product_directions.py   产品方向分类
-  ocr_pipeline_lib.py     JD 切分、方向推断（评分用）
-  lib/ocr-capture.mjs     批次存储
+  jd_text.py              JD 切分、方向推断（评分用）
+  lib/favorite-store.mjs     批次存储
 config/matching-v2/     评分配置（简历版偏好 + 算法维度）
 tests/                  JS + Python 测试
 outputs/                本地收藏批次（不纳入 Git）
@@ -45,7 +45,7 @@ outputs/                本地收藏批次（不纳入 Git）
 ### 1. 启动本地桥接
 
 ```bash
-pnpm run ocr:capture
+pnpm run bridge
 ```
 
 ### 2. 加载扩展

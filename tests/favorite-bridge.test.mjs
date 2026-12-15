@@ -6,12 +6,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 async function startBridge(port, dir) {
-  const child = spawn(process.execPath, ["scripts/ocr-capture-bridge.mjs"], {
+  const child = spawn(process.execPath, ["scripts/favorite-bridge.mjs"], {
     env: {
       ...process.env,
       OCR_BRIDGE_PORT: String(port),
       FAVORITE_RUNS_DIR: join(dir, "favorite-runs"),
-      OCR_RUNS_DIR: join(dir, "ocr-runs"),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

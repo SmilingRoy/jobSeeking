@@ -11,7 +11,8 @@
     "tabs"
   ],
   "host_permissions": [
-    "<all_urls>",
+    "https://www.zhipin.com/*",
+    "https://m.zhipin.com/*",
     "http://127.0.0.1:4318/*"
   ],
   "action": {

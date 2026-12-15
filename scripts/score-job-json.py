@@ -6,9 +6,8 @@ may be either a full site-shaped job (with `evaluation`) or a minimal record
 built from the BOSS list page (title, raw JD text, responsibilities,
 requirements, experience, education, salary, city, district, company).
 
-When `evaluation` is missing, it is derived with the same rules the OCR
-pipeline uses (`ocr_pipeline_lib.evaluation_for`), so the score matches what the
-site data would produce. Used by the local capture bridge so the extension can
+When `evaluation` is missing, direction / responsibility are derived from the
+job text with the current resume-profile rules. Used by the local capture bridge so the extension can
 decide whether a job passes the user's score threshold before favoriting it.
 
 Usage:
@@ -23,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from matching_v2 import load_json, score_job  # noqa: E402
-from ocr_pipeline_lib import (  # noqa: E402
+from jd_text import (  # noqa: E402
     UNKNOWN,
     infer_direction,
     split_jd,

@@ -54,13 +54,6 @@ function parseJobFields(fullText, titleHint) {
   };
 }
 
-function pageState() {
-  const text = (document.body?.innerText || "").slice(0, 10000);
-  if (/验证码|安全验证|访问验证|请完成验证|security check/i.test(text)) return "blocked_by_security_page";
-  if (/职位描述|岗位职责|任职要求|职位要求/.test(text)) return "detail_loaded";
-  return "unknown";
-}
-
 function detailScroller() {
   const rightPoint = document.elementFromPoint(window.innerWidth * 0.72, window.innerHeight * 0.5);
   let ancestor = rightPoint;
@@ -342,7 +335,6 @@ async function advanceList() {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === "collect_jobs") sendResponse({ jobs: collectJobs(), page_url: location.href });
-  else if (message.type === "page_state") sendResponse({ state: pageState(), title: document.title });
   else if (message.type === "show_job") {
     const target = canonical(message.url);
     const link = [...document.querySelectorAll('a[href*="/job_detail/"]')].find((item) => canonical(item.href) === target);
@@ -384,9 +376,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       tryClick();
     }
   }
-  else if (message.type === "detail_state") {
-    sendResponse({ ready: detailReady(), favorited: isFavorited(findFavoriteButton()) });
-  }
   else if (message.type === "set_score_badge") {
     sendResponse({ ok: applyScoreBadge(message) });
   }
@@ -404,25 +393,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     favoriteCurrentJob().then(sendResponse);
     return true;
   }
-  else if (message.type === "scroll_detail_page") {
-    const scroller = detailScroller();
-    if (!scroller) sendResponse({ moved: false, done: true });
-    else {
-      const before = scroller.scrollTop;
-      const step = Math.max(scroller.clientHeight * 0.78, 240);
-      scroller.scrollTop = Math.min(before + step, scroller.scrollHeight - scroller.clientHeight);
-      const after = scroller.scrollTop;
-      const moved = after > before + 4;
-      sendResponse({ moved, done: after >= scroller.scrollHeight - scroller.clientHeight - 4, top: after, height: scroller.scrollHeight, viewport: scroller.clientHeight });
-    }
-  }
-  else if (message.type === "reset_detail_scroll") {
-    const scroller = detailScroller();
-    const list = listScroller();
-    if (scroller && scroller !== list) scroller.scrollTop = 0;
-    sendResponse({ ok: true });
-  }
   else if (message.type === "next_page") advanceList().then(sendResponse);
-  else if (message.type === "navigate") { location.href = message.url; sendResponse({ ok: true }); }
   return true;
 });
