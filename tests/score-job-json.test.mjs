@@ -28,7 +28,8 @@ test("score-job-json scores list-page fields with the resume profile", () => {
   const result = score(minimal);
   assert.equal(typeof result.score, "number");
   assert.ok(result.score >= 0 && result.score <= 100);
-  assert.ok(["优先推荐", "可以考虑", "不推荐"].includes(result.recommendation));
+  // 简历版模型不设推荐结论标签
+  assert.equal(result.recommendation, null);
 });
 
 test("score-job-json returns null score for incomplete information", () => {

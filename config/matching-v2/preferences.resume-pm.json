@@ -120,5 +120,6 @@
     "交付"
   ],
   "responsibility_high_min_categories": 5,
-  "responsibility_medium_min_categories": 3
+  "responsibility_medium_min_categories": 3,
+  "recommendation_labels": false
 }

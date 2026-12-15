@@ -138,17 +138,22 @@ def score_job(job: dict[str, Any], algorithm: dict[str, Any], preferences: dict[
     capture_factor = 1.0 if job.get("verification_status") == "captured_jd" and complete_jd else 0.55
     evidence_confidence = round(known_required_weight / total_weight * capture_factor, 3)
     hard_reasons = hard_filter_reasons(job, evaluation, algorithm)
-    threshold = algorithm["thresholds"]
+    # 简历版模型不设推荐结论标签：直接按分数判定（由调用方用阈值比较）。
+    labels_enabled = preferences.get("recommendation_labels", True)
     if hard_reasons:
         recommendation = "不推荐"
     elif not complete_jd:
         recommendation = "信息不足"
-    elif match_score >= threshold["preferred"]:
-        recommendation = "优先推荐"
-    elif match_score >= threshold["consider"]:
-        recommendation = "可以考虑"
+    elif not labels_enabled:
+        recommendation = None
     else:
-        recommendation = "不推荐"
+        threshold = algorithm["thresholds"]
+        if match_score >= threshold["preferred"]:
+            recommendation = "优先推荐"
+        elif match_score >= threshold["consider"]:
+            recommendation = "可以考虑"
+        else:
+            recommendation = "不推荐"
     if evidence_confidence < float(algorithm.get("confidence_floor_for_recommendation", 0.0)) and recommendation == "优先推荐":
         recommendation = "可以考虑"
     positives = [

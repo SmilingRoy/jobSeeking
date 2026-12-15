@@ -85,7 +85,8 @@ class MatchingV2Tests(unittest.TestCase):
             "verification_status": "captured_jd",
         }, self.algorithm, preferences)
         self.assertGreater(high_job["match_score"], low_job["match_score"])
-        self.assertEqual(high_job["recommendation"], "优先推荐")
+        # 简历版模型不输出推荐结论标签，只给分数
+        self.assertIsNone(high_job["recommendation"])
 
     def test_cli_writes_versioned_output(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
