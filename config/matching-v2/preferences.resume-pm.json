@@ -1,0 +1,124 @@
+{
+  "version": "resume-pm-preferences-v1.0.0",
+  "scope": {
+    "city": "上海",
+    "title_contains": "产品经理"
+  },
+  "profile": "resume 2026 (UCL 硕士 / 7 年 C 端产品 / 交易·履约·出行·本地生活·LBS·用户增长 / 字节·B站·哈啰·点评)",
+  "weights": {
+    "title_fit": 0,
+    "city_fit": 10,
+    "direction_fit": 30,
+    "product_form_fit": 0,
+    "product_layer_fit": 0,
+    "financing_fit": 0,
+    "responsibility_fit": 60,
+    "role_fit": 0,
+    "experience_fit": 0,
+    "company_quality": 0,
+    "freshness_fit": 0,
+    "mandatory_requirement_fit": 0,
+    "team_quality": 0,
+    "work_mode_fit": 0,
+    "growth_value": 0,
+    "risk_fit": 0
+  },
+  "priority_directions": [
+    "交易",
+    "履约",
+    "用户增长",
+    "本地生活",
+    "LBS",
+    "出行"
+  ],
+  "adjacent_directions": [
+    "AI应用",
+    "内容产品",
+    "策略",
+    "用户产品"
+  ],
+  "excluded_directions": [
+    "B端产品",
+    "数据产品"
+  ],
+  "priority_direction_keywords": [
+    "用户产品",
+    "用户增长",
+    "本地生活",
+    "LBS",
+    "出行",
+    "交易",
+    "履约"
+  ],
+  "adjacent_direction_keywords": [
+    "AI应用",
+    "电商平台",
+    "C端策略平台",
+    "海外C端"
+  ],
+  "excluded_direction_keywords": [
+    "商业化广告",
+    "支付金融",
+    "企业SaaS",
+    "数据平台",
+    "政务信息化",
+    "硬件工业"
+  ],
+  "responsibility_groups": [
+    [
+      "需求",
+      "用户研究",
+      "用户洞察",
+      "行为分析",
+      "用研",
+      "痛点",
+      "场景"
+    ],
+    [
+      "规划",
+      "方案",
+      "设计",
+      "原型",
+      "版本迭代",
+      "需求文档"
+    ],
+    [
+      "增长",
+      "转化",
+      "留存",
+      "召回",
+      "活跃",
+      "拉新",
+      "付费",
+      "变现"
+    ],
+    [
+      "交易",
+      "订单",
+      "履约",
+      "售后",
+      "支付",
+      "结算",
+      "配送"
+    ],
+    [
+      "指标",
+      "数据",
+      "分析",
+      "A/B",
+      "实验",
+      "监控",
+      "复盘"
+    ]
+  ],
+  "responsibility_delivery_words": [
+    "上线",
+    "落地",
+    "迭代",
+    "验证",
+    "推进",
+    "交付"
+  ],
+  "responsibility_high_min_categories": 5,
+  "responsibility_medium_min_categories": 3
+}

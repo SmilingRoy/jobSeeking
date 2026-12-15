@@ -25,14 +25,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from matching_v2 import load_json, score_job  # noqa: E402
 from ocr_pipeline_lib import (  # noqa: E402
     UNKNOWN,
-    evaluation_for,
     infer_direction,
     split_jd,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 ALGORITHM = ROOT / "config/matching-v2/scoring-algorithm.json"
-PREFERENCES = ROOT / "config/matching-v2/preferences.shanghai-pm.json"
+PREFERENCES = ROOT / "config/matching-v2/preferences.resume-pm.json"
 
 JD_HEADINGS = ("职位描述", "岗位描述", "岗位职责", "职位职责", "工作职责", "职责概述", "职责描述")
 REQUIREMENT_HEADINGS = ("任职要求", "职位要求", "岗位要求", "任职资格")
@@ -76,15 +75,10 @@ def prepare(job: dict) -> dict:
     prepared["responsibilities"] = responsibility or UNKNOWN
     prepared["requirements"] = requirement or UNKNOWN
     prepared["city"] = text(job.get("city")) or "上海"
-    if not isinstance(job.get("evaluation"), dict):
-        experience = text(job.get("workExperience")) or UNKNOWN
-        prepared["evaluation"] = evaluation_for(
-            title,
-            detail,
-            directions if isinstance(directions, list) else [],
-            experience,
-            responsibility or UNKNOWN,
-        )
+    # 方向标签交给评分器，让方向匹配基于 directions 而不是关键词猜测。
+    prepared["directions"] = directions if isinstance(directions, list) else []
+    # 不再注入旧的 evaluation：direction_fit / responsibility_fit 由 matching_v2 按当前规则推断，
+    # 避免旧规则生成的 evaluation 覆盖新评分逻辑。
     return prepared
 
 

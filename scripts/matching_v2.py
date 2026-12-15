@@ -37,24 +37,43 @@ def classify_job(job: dict[str, Any], preferences: dict[str, Any]) -> dict[str, 
     priority = preferences["priority_directions"]
     adjacent = preferences["adjacent_directions"]
     excluded = preferences["excluded_directions"]
-    categories = sum(any(word in text for word in group) for group in (
+    groups = preferences.get("responsibility_groups") or (
         ("用户研究", "需求洞察", "行为分析"),
         ("产品规划", "方案设计", "版本迭代"),
         ("增长", "转化", "留存", "召回"),
         ("交易", "订单", "履约", "售后"),
         ("指标", "数据分析", "A/B"),
-    ))
-    has_loop = any(word in text for word in ("上线", "落地", "迭代", "验证"))
+    )
+    # 职责匹配以岗位职责文本（responsibilities）为准；缺失时退回全部证据文本。
+    responsibility_text = str(job.get("responsibilities") or job.get("responsibility_summary") or "").strip()
+    if responsibility_text in ("", UNKNOWN):
+        responsibility_text = text
+    categories = sum(any(word in responsibility_text for word in group) for group in groups)
+    high_min = int(preferences.get("responsibility_high_min_categories", 5))
+    medium_min = int(preferences.get("responsibility_medium_min_categories", 3))
+    # 方向匹配优先使用已分类的方向标签（directions），标签缺失时回退到关键词推断。
+    tags = [str(value) for value in job.get("directions", []) if value] if isinstance(job.get("directions"), list) else []
+    if tags:
+        if any(tag in excluded for tag in tags):
+            direction_fit = "excluded"
+        elif any(tag in priority for tag in tags):
+            direction_fit = "priority"
+        elif any(tag in adjacent for tag in tags):
+            direction_fit = "adjacent"
+        else:
+            direction_fit = "unknown"
+    else:
+        direction_fit = "excluded" if any(value in text for value in excluded) else ("priority" if any(value in text for value in priority) else ("adjacent" if any(value in text for value in adjacent) else "unknown"))
     severe_risk = any(risk.get("hard_reject") for risk in job.get("risk_flags", []) if isinstance(risk, dict))
     severities = [risk.get("severity") for risk in job.get("risk_flags", []) if isinstance(risk, dict)]
     inferred = {
         "title_fit": "preferred" if "产品经理" in title else ("unknown" if not title or title == UNKNOWN else "excluded"),
         "city_fit": "match" if city == "上海" else ("unknown" if not city or city == UNKNOWN else "mismatch"),
-        "direction_fit": "excluded" if any(value in text for value in excluded) else ("priority" if any(value in text for value in priority) else ("adjacent" if any(value in text for value in adjacent) else "unknown")),
+        "direction_fit": direction_fit,
         "product_form_fit": "priority" if any(value in text for value in ("C端", "App", "小程序", "用户端")) else ("excluded" if any(value in text for value in ("企业SaaS", "ERP", "CRM", "MES")) else "unknown"),
         "product_layer_fit": "priority" if any(value in text for value in ("用户层", "核心链路", "交易链路")) else ("excluded" if any(value in text for value in ("纯内部系统", "开发者平台", "数据基础设施")) else "unknown"),
         "financing_fit": "unknown",
-        "responsibility_fit": "high" if categories >= 3 and has_loop else ("medium" if categories >= 1 else "unknown"),
+        "responsibility_fit": "high" if categories >= high_min else ("medium" if categories >= medium_min else ("low" if categories >= 1 else "unknown")),
         "role_fit": "preferred" if "产品经理" in title else "unknown",
         "experience_fit": "unknown",
         "company_quality": "unknown",

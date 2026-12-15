@@ -52,6 +52,41 @@ class MatchingV2Tests(unittest.TestCase):
         self.assertLess(scored_uncertain["evidence_confidence"], scored_complete["evidence_confidence"])
         self.assertIn(scored_uncertain["recommendation"], {"优先推荐", "可以考虑"})
 
+    def test_resume_profile_uses_three_weighted_dimensions(self) -> None:
+        preferences = load_json(ROOT / "config/matching-v2/preferences.resume-pm.json")
+        weights = preferences["weights"]
+        self.assertEqual({k: v for k, v in weights.items() if v > 0}, {
+            "direction_fit": 30,
+            "responsibility_fit": 60,
+            "city_fit": 10,
+        })
+        self.assertEqual(sum(weights.values()), 100)
+        # 方向：交易/履约等强方向为 priority，纯“用户产品”回退标签为 adjacent
+        priority = preferences["priority_directions"]
+        adjacent = preferences["adjacent_directions"]
+        self.assertIn("交易", priority)
+        self.assertIn("履约", priority)
+        self.assertNotIn("用户产品", priority)
+        self.assertIn("用户产品", adjacent)
+        high_job = score_job({
+            "title": "交易产品经理",
+            "job_description_raw": "职位描述\n需求分析、方案设计、版本迭代、增长转化、交易订单履约、指标体系数据分析、A/B实验、上线迭代验证。",
+            "responsibilities": "需求分析、方案设计、版本迭代、增长转化、交易订单履约、指标体系数据分析、A/B实验、上线迭代验证。",
+            "city": "上海",
+            "directions": ["交易"],
+            "verification_status": "captured_jd",
+        }, self.algorithm, preferences)
+        low_job = score_job({
+            "title": "B端产品经理",
+            "job_description_raw": "职位描述\n负责企业内部系统。",
+            "responsibilities": "负责企业内部系统。",
+            "city": "北京",
+            "directions": ["B端产品"],
+            "verification_status": "captured_jd",
+        }, self.algorithm, preferences)
+        self.assertGreater(high_job["match_score"], low_job["match_score"])
+        self.assertEqual(high_job["recommendation"], "优先推荐")
+
     def test_cli_writes_versioned_output(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "scored.json"

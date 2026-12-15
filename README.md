@@ -80,6 +80,18 @@ python -m pip install Pillow
 - 每个岗位之间随机停顿（约 5–12 秒），结束一个页面后翻页继续
 - 收藏时读取的 JD 文本由 `content.js` 从详情面板提取，评分通过 `scripts/score-job-json.py`（复用 `matching_v2`）完成
 
+### 评分模型（简历版）
+
+收藏评分使用 `config/matching-v2/preferences.resume-pm.json`，只保留三个维度：
+
+| 维度 | 权重 | 判定 |
+| --- | --- | --- |
+| 方向匹配 `direction_fit` | 30 | 按 `directions` 标签：交易/履约/用户增长/本地生活/LBS/出行 = 优先；AI应用/内容产品/策略/用户产品 = 相邻；B端产品/数据产品 = 排除 |
+| 岗位职责匹配 `responsibility_fit` | 60 | 按岗位职责文本命中 5 类能力分组：≥5 类 high、≥3 类 medium、≥1 类 low |
+| 地点 `city_fit` | 10 | 上海 = 匹配，其他 = 不匹配 |
+
+其余维度权重为 0，不参与计分。方向偏好与能力分组来自 2026 版简历（UCL 硕士、7 年 C 端产品、交易/履约/出行/本地生活/LBS/用户增长方向）。
+
 第一步启动本地 bridge：
 
 ```bash
