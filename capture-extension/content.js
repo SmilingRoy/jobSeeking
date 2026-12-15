@@ -173,6 +173,10 @@ function centerCardInList(link) {
 function clickJob(link) {
   centerCardInList(link);
   link.click();
+  // 点击后页面可能重渲染列表或重置滚动位置，稍后再校正一次让卡片保持居中。
+  setTimeout(() => {
+    try { centerCardInList(link); } catch { /* 卡片可能已被重新渲染 */ }
+  }, 350);
 }
 
 // 收藏按钮与 JD 文本位于右侧岗位详情面板内。BOSS 各版本容器类名不同，
@@ -364,7 +368,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           const stable = loadedAt && Date.now() - loadedAt >= 700;
           if (stable) {
             const scroller = detailScroller();
-            if (scroller) scroller.scrollTop = 0;
+            // 只重置右侧详情面板的滚动，不能把左侧岗位列表滚回顶部。
+            const list = listScroller();
+            if (scroller && scroller !== list) scroller.scrollTop = 0;
+            // 详情加载稳定后，确保目标卡片仍在列表视口中居中。
+            try { centerCardInList(link); } catch { /* 卡片可能已被替换 */ }
             sendResponse({ ok: true, state: "list_detail_loaded", scrollable: Boolean(detailScroller()), attempts: attempt });
           } else if (Date.now() - started > 8000) {
             if (attempt < maxAttempts) setTimeout(tryClick, 900);
@@ -410,7 +418,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   else if (message.type === "reset_detail_scroll") {
     const scroller = detailScroller();
-    if (scroller) scroller.scrollTop = 0;
+    const list = listScroller();
+    if (scroller && scroller !== list) scroller.scrollTop = 0;
     sendResponse({ ok: true });
   }
   else if (message.type === "next_page") advanceList().then(sendResponse);
