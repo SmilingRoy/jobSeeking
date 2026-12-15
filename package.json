@@ -27,9 +27,6 @@
     "ocr:score": "python3 scripts/ocr-and-score.py",
     "ocr:pipeline": "python3 scripts/run-ocr-pipeline.py",
     "ocr:capture": "node scripts/ocr-capture-bridge.mjs",
-    "ocr:start": "node scripts/ocr-control.mjs start",
-    "ocr:stop": "node scripts/ocr-control.mjs stop",
-    "ocr:status": "node scripts/ocr-control.mjs status",
     "ocr:process": "node scripts/ocr-process.mjs",
     "prepare:sites": "node scripts/prepare-sites-dist.mjs",
     "normalize:data": "node scripts/normalize-site-data.mjs",
@@ -38,7 +35,8 @@
     "test:js": "node --test tests/*.test.mjs",
     "test:py": "PYTHONPATH=. .venv/bin/python tests/test_ocr_pipeline.py && PYTHONPATH=. .venv/bin/python tests/test_matching_v2.py",
     "favorite:start": "node scripts/ocr-control.mjs favorite-start",
-    "favorite:status": "node scripts/ocr-control.mjs favorite-status"
+    "favorite:status": "node scripts/ocr-control.mjs favorite-status",
+    "favorite:stop": "node scripts/ocr-control.mjs favorite-stop"
   },
   "dependencies": {
     "drizzle-orm": "0.45.2",

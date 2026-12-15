@@ -1,16 +1,12 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head><meta charset="utf-8"><style>body{font:13px -apple-system,BlinkMacSystemFont,sans-serif;width:280px;padding:14px}label{display:block;margin:8px 0}input{width:70px}button{margin:4px 4px 0 0;padding:6px 10px}#status,#favoriteStatus{white-space:pre-wrap;color:#555;margin-top:10px}hr{border:none;border-top:1px solid #eee;margin:12px 0}</style></head>
+  <head><meta charset="utf-8"><style>body{font:13px -apple-system,BlinkMacSystemFont,sans-serif;width:280px;padding:14px}label{display:block;margin:8px 0}input{width:70px}button{margin:4px 4px 0 0;padding:6px 10px}#favoriteStatus{white-space:pre-wrap;color:#555;margin-top:10px}</style></head>
   <body>
-    <strong>Job Lens OCR</strong>
-    <label>采集数量 <input id="limit" type="number" min="0" max="10000" value="0"></label>
-    <small>填 0：持续采集到列表结束</small>
-    <div><button id="start">开始采集</button><button id="stop">停止采集</button></div>
-    <div id="status">请在 BOSS 岗位列表页使用。</div>
-    <hr>
-    <strong>自动收藏</strong>
+    <strong>Job Lens 自动收藏</strong>
     <label>收藏数量 <input id="favoriteLimit" type="number" min="0" max="10000" value="0"></label>
     <small>填 0：持续收藏到列表结束</small>
+    <label>分数阈值 <input id="favoriteThreshold" type="number" min="0" max="100" value="80"></label>
+    <small>评分达到阈值才收藏；无分或信息不足跳过</small>
     <div><button id="favoriteStart">开始收藏</button><button id="favoriteStop">停止收藏</button></div>
     <div id="favoriteStatus">请在 BOSS 岗位列表页使用。</div>
     <script src="popup.js"></script>

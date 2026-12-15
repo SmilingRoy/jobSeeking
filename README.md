@@ -1,6 +1,6 @@
 # Job Lens / 职位雷达
 
-面向上海产品经理岗位的 OCR 采集、JD 结构化、岗位匹配和投递决策工作台。
+面向上海产品经理岗位的 JD 结构化、岗位匹配和投递决策工作台（BOSS 列表页自动收藏 + matching-v2 评分）。
 
 ## 在线网站
 
@@ -31,25 +31,19 @@ git config core.hooksPath githooks
 
 ## 当前主流程
 
-项目以 BOSS 直聘列表页 OCR 采集为主，不把搜索 API 作为主数据来源。
+当前以 **BOSS 列表页自动收藏**为主流程（OCR 截图采集已废弃，见下文）：
 
 ```text
 已登录的 BOSS 列表页
-  → 点击左侧岗位卡片
-  → 等待右侧 JD 面板更新
-  → 只滚动右侧 JD 面板并截图
-  → Vision OCR（macOS 本地识别）
-  → 卡片信息与 JD 信息 mapping
-  → OCR 清洗和规则结构化
-  → matching-v2 评分
-  → 按岗位 URL 去重合并
-  → 写入 data/jobs.json
-  → 网站展示
+  → 点击岗位卡片，读取右侧 JD 文本
+  → 调用 matching-v2 评分（scripts/score-job-json.py）
+  → 分数 ≥ 阈值才点击「收藏」
+  → 记录收藏结果到 outputs/favorite-runs/
 ```
 
-采集器不跳转岗位详情页，减少频繁导航触发风控的概率；不读取或上传 Cookie、密码等登录凭据。单个岗位失败不会阻断整批任务。
+网站数据（`data/jobs.json`）仍由历史 OCR 数据生成，收藏结果不写入网站。收藏器不跳转岗位详情页，不读取或上传 Cookie、密码等登录凭据；单个岗位失败不会阻断整批任务。
 
-> **项目不调用任何大模型 API。** OCR 使用 macOS Vision framework，JD 结构化与评分均为本地规则算法，因此更换 AI 账号或模型不影响数据结果。
+> **项目不调用任何大模型 API。** 评分与 JD 结构化均为本地规则算法，因此更换 AI 账号或模型不影响数据结果。
 
 ## 开发环境
 
@@ -72,66 +66,37 @@ python -m pip install Pillow
 
 项目不依赖 Brave Search 才能运行；搜索 API 相关脚本仅作为备用能力保留。
 
-## OCR 采集
+## 自动收藏（采集已废弃）
 
-目标页面：
+**OCR 截图采集流程已废弃**，扩展不再提供采集功能；采集相关脚本（`ocr-and-score.py`、`ocr-process.mjs`、bridge 的 `/runs` 端点）保留但不再使用。请在 BOSS 岗位列表页使用「自动收藏」。
 
-```text
-https://www.zhipin.com/web/geek/jobs
-```
+扩展弹窗的「自动收藏」区块（或本地控制命令）可在 BOSS 岗位列表页自动点「收藏」（`.op-btn-like`），不发起沟通、不发送任何消息。仅在 BOSS 岗位列表页生效，只作用于当前页面上显示的岗位。
 
-1. 在 Chrome 加载 `capture-extension/` 未打包扩展。
-2. 打开已登录的 BOSS 岗位列表页。
-3. 启动本地 OCR Bridge：
-
-```bash
-pnpm run ocr:capture
-```
-
-4. 在扩展弹窗中设置采集数量并开始采集，或者使用本地控制命令：
-
-```bash
-pnpm run ocr:start -- --limit 30  # 采集 30 个岗位后停止
-pnpm run ocr:start                # 持续采集，直到发送停止命令
-pnpm run ocr:stop
-pnpm run ocr:status
-```
-
-控制命令由扩展定时领取，最多约 30 秒生效。长批量采集支持失败重试、页面去重、断点恢复和阶段性冷却；Chrome 需要保持运行，当前标签页需要保持在 BOSS 岗位列表。
-
-### 自动收藏
-
-在 BOSS 岗位列表页，扩展可按当前页面的岗位自动点「收藏」（`.op-btn-like`），不发起沟通、不发送任何消息。仅在 BOSS 岗位列表页生效，只作用于当前页面上显示的岗位。
+收藏流程对每个岗位先读取右侧 JD 文本、调用现有 matching-v2 评分，**只有分数 ≥ 阈值才点收藏**；低于阈值或无分（信息不足）会跳过并记录原因。阈值在扩展弹窗中填写（0–100，默认 80），保存在 `chrome.storage.local`。
 
 - 点击前先判断是否已收藏，已收藏会跳过，不会把已收藏点成取消收藏
 - 点击后轮询确认收藏状态，未确认的不重复点击并记为失败
 - 已收藏的岗位跨轮次去重，记录在扩展本地存储和 `outputs/favorite-runs/` 中
 - 每个岗位之间随机停顿（约 5–12 秒），结束一个页面后翻页继续
+- 收藏时读取的 JD 文本由 `content.js` 从详情面板提取，评分通过 `scripts/score-job-json.py`（复用 `matching_v2`）完成
 
-扩展弹窗中的「自动收藏」区块，或本地控制命令：
+第一步启动本地 bridge：
 
 ```bash
-pnpm run favorite:start -- --limit 20   # 收藏 20 个岗位后停止（0 表示持续到列表结束）
-pnpm run favorite:status                # 查看收藏进度（新收藏 / 已收藏 / 失败）
+pnpm run ocr:capture
 ```
 
-收藏结果写入 `outputs/favorite-runs/<run-id>/manifest.json`，每个岗位记录 `result.state`：`favorited` / `already` / `no_favorite_button` / `favorite_unconfirmed` / `detail_not_loaded` / `error`。
+然后在扩展弹窗中填入收藏数量与分数阈值并开始收藏，或使用本地控制命令：
+
+```bash
+pnpm run favorite:start -- --limit 20 --threshold 80   # 收藏 20 个达到阈值的岗位（limit 0 表示持续到列表结束）
+pnpm run favorite:status                                # 查看进度（新收藏 / 已收藏 / 跳过 / 失败）
+pnpm run favorite:stop
+```
+
+收藏结果写入 `outputs/favorite-runs/<run-id>/manifest.json`，每个岗位记录 `result.state`：`favorited` / `already` / `below_threshold`（含 `score`、`threshold`、`reason`：`below_threshold` 或 `no_score`）/ `no_favorite_button` / `favorite_unconfirmed` / `detail_not_loaded` / `error`。
 
 收藏批次不会写入 `data/jobs.json`，也不会同步到网站（GitHub Pages）；它只记录收藏动作的结果。
-
-每次采集生成独立批次：
-
-```text
-outputs/ocr-runs/<run-id>/
-  manifest.json
-  screenshots/
-  ocr/
-  jobs-structured.json
-  jobs-scored.json
-  jobs.json
-  review-queue.json
-  job-report.md
-```
 
 ## OCR 处理与评分
 
@@ -264,7 +229,7 @@ pnpm run validate:data
 
 ```text
 app/                    网站页面和工作台逻辑
-capture-extension/      Chrome OCR 采集扩展
+capture-extension/      Chrome 收藏扩展（自动收藏，OCR 采集已废弃）
 data/                   当前岗位结构化、评分和网站展示数据
 docs/                   技术方案与产品问题清单
 githooks/pre-push       拦截误推已废弃 remote

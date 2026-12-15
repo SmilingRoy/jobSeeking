@@ -20,6 +20,33 @@ function collectJobs() {
   });
 }
 
+// 读取当前右侧详情面板的完整 JD 文本（需要在滚动前调用，长 JD 由 background 逐页累积）。
+function detailPanelText() {
+  const scope = favoriteScope();
+  if (!scope) return "";
+  return (scope.innerText || "").replace(/\r/g, "").trim();
+}
+
+// 从卡片/详情面板文本里提取基础字段，供评分脚本使用。
+function parseJobFields(fullText, titleHint) {
+  const text = String(fullText || "").replace(/\s+/g, " ");
+  const pick = (pattern) => {
+    const match = text.match(pattern);
+    return match ? match[1].trim() : "unknown";
+  };
+  const title = titleHint
+    ? String(titleHint).split(/\s/)[0] || "unknown"
+    : pick(/([^ ]*产品经理[^ ]*)/);
+  return {
+    title: title || "unknown",
+    company: pick(/([^\s]{2,30}(?:公司|集团|科技|网络|信息|有限))/),
+    salary: pick(/(\d+(?:\.\d+)?-\d+(?:\.\d+)?K(?:\s*·\s*\d+薪)?)/),
+    workExperience: pick(/(经验不限|在校生|应届生|1年以内|1-3年|3-5年|5-10年|10年以上)/),
+    education: pick(/(学历不限|初中及以下|中专\/中技|高中|大专|本科|硕士|博士)/),
+    district: pick(/(浦东新区|徐汇区|静安区|杨浦区|闵行区|虹口区|长宁区|普陀区|松江区|嘉定区|宝山区|青浦区|奉贤区|黄浦区|金山区|崇明区)/),
+  };
+}
+
 function pageState() {
   const text = (document.body?.innerText || "").slice(0, 10000);
   if (/验证码|安全验证|访问验证|请完成验证|security check/i.test(text)) return "blocked_by_security_page";
@@ -198,6 +225,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   else if (message.type === "detail_state") {
     sendResponse({ ready: detailReady(), favorited: isFavorited(findFavoriteButton()) });
+  }
+  else if (message.type === "read_detail") {
+    const text = detailPanelText();
+    const fields = parseJobFields(text, message.title_hint);
+    sendResponse({ ok: Boolean(text), detail_text: text, fields });
   }
   else if (message.type === "favorite_job") {
     favoriteCurrentJob().then(sendResponse);

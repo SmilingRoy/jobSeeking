@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import http from "node:http";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readdir, readFile } from "node:fs/promises";
 import {
@@ -20,6 +22,25 @@ const runsRoot = resolve(process.env.OCR_RUNS_DIR || DEFAULT_RUNS_DIR);
 const favoriteRoot = resolve(process.env.FAVORITE_RUNS_DIR || "outputs/favorite-runs");
 const control = { pending: null, active: false, run_id: null, target: 0, count: 0, phase: "idle", message: "" };
 const favoriteControl = { active: false, run_id: null, target: 0, count: 0, favorited: 0, already: 0, failed: 0, phase: "idle", message: "" };
+
+const SCORE_SCRIPT = join(resolve("."), "scripts", "score-job-json.py");
+const PYTHON = join(resolve("."), ".venv", "bin", "python");
+
+function scoreJob(job) {
+  return new Promise((resolvePromise, reject) => {
+    const python = existsSync(PYTHON) ? PYTHON : "python3";
+    const child = execFile(python, [SCORE_SCRIPT], { maxBuffer: 4 * 1024 * 1024, timeout: 30000 }, (error, stdout, stderr) => {
+      if (error) return reject(new Error(stderr?.trim() || error.message));
+      try {
+        resolvePromise(JSON.parse(stdout));
+      } catch {
+        reject(new Error(`score output not JSON: ${stdout.slice(0, 200)}`));
+      }
+    });
+    child.stdin.write(JSON.stringify(job));
+    child.stdin.end();
+  });
+}
 
 async function createFavoriteRun(root, requestedRunId) {
   const runId = requestedRunId ? safeRunId(requestedRunId) : `favorite-${Date.now()}`;
@@ -86,7 +107,14 @@ const server = http.createServer(async (request, response) => {
       const target = Number(input.limit || 0);
       if (!Number.isInteger(target) || target < 0 || target > 10000) throw new Error("limit 必须是 0 到 10000 的整数，0 表示持续采集");
       const favorite = input.action === "favorite_start";
-      const command = { id: `command-${Date.now()}`, action: favorite ? "favorite_start" : "start", limit: target, created_at: new Date().toISOString() };
+      const threshold = Number(input.threshold);
+      const command = {
+        id: `command-${Date.now()}`,
+        action: favorite ? "favorite_start" : "start",
+        limit: target,
+        ...(Number.isFinite(threshold) ? { threshold } : {}),
+        created_at: new Date().toISOString(),
+      };
       control.pending = command;
       control.active = false;
       control.phase = "queued";
@@ -119,6 +147,11 @@ const server = http.createServer(async (request, response) => {
     }
     if (request.method === "GET" && url.pathname === "/favorite-runs/seen") {
       return send(response, 200, { urls: [...await favoriteSeenUrls(favoriteRoot)] });
+    }
+    if (request.method === "POST" && url.pathname === "/favorite/score") {
+      const input = await body(request);
+      const result = await scoreJob(input.job || input);
+      return send(response, 200, result);
     }
     if (request.method === "GET" && url.pathname === "/favorite/status") return send(response, 200, favoriteControl);
     if (request.method === "POST" && url.pathname === "/favorite/status") {

@@ -60,6 +60,12 @@ test("favorite runs, seen urls, status and control command work over the bridge"
     await post("/favorite/status", { active: true, phase: "collecting", count: 3, favorited: 2, message: "ok" });
     const status = await fetch(`${base}/favorite/status`).then((response) => response.json());
     assert.equal(status.favorited, 2);
+
+    const scored = await post("/favorite/score", {
+      job: { title: "产品经理", job_description_raw: "职位描述\n负责用户增长与C端App产品，提升转化留存，迭代上线。\n任职要求\n3-5年经验，本科，有C端产品经验。", workExperience: "3-5年", education: "本科", city: "上海", verification_status: "captured_jd" },
+    });
+    assert.ok(typeof scored.score === "number");
+    assert.equal(typeof scored.recommendation, "string");
   } finally {
     child.kill();
     await rm(dir, { recursive: true, force: true });
