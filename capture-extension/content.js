@@ -97,9 +97,10 @@ function favoriteScope() {
 
 function findFavoriteButton() {
   const scope = favoriteScope() || document;
+  // 只使用精确的收藏按钮选择器，避免 [class*="btn-like"] 这类宽泛匹配命中
+  // 页面里其它带 javascript: 链接的元素（点击会触发 CSP 拦截）。
   return scope.querySelector(".op-btn-like")
-    || scope.querySelector(".btn-like")
-    || scope.querySelector('[class*="btn-like"]');
+    || scope.querySelector(".btn-like");
 }
 
 // 与 Boss-Plus 的经验一致：active 类、aria-pressed、或文案里出现“已收藏/已感兴趣/取消收藏”都算已收藏。
@@ -137,17 +138,39 @@ function detailPanelHasJob(link) {
   return (scope.innerText || "").includes(title);
 }
 
+function describeElement(element) {
+  if (!element) return "";
+  const className = typeof element.className === "string" ? element.className : (element.getAttribute?.("class") || "");
+  return `<${element.tagName?.toLowerCase()}> class="${className}" href="${element.getAttribute?.("href") || ""}" text="${(element.textContent || "").replace(/\s+/g, "").slice(0, 40)}"`;
+}
+
+// 用安全的点击方式：优先 MouseEvent 派发，避免 <a href="javascript:..."> 这类元素
+// 的 .click() 触发 JS URL 导航而被页面 CSP 拦截。
+function safeClick(element) {
+  const events = ["mouseover", "mouseenter", "mousedown", "mouseup"];
+  let view = element.ownerDocument?.defaultView || window;
+  let MouseEventCtor = view.MouseEvent || MouseEvent;
+  for (const type of events) {
+    try {
+      element.dispatchEvent(new MouseEventCtor(type, { bubbles: true, cancelable: true, view }));
+    } catch {
+      element.dispatchEvent(new MouseEventCtor(type, { bubbles: true, cancelable: true }));
+    }
+  }
+  element.click();
+}
+
 async function favoriteCurrentJob() {
   const button = await waitFor(() => Boolean(findFavoriteButton()), 5000) && findFavoriteButton();
   if (!button) return { ok: false, state: "no_favorite_button" };
-  if (isFavorited(button)) return { ok: true, state: "already" };
+  if (isFavorited(button)) return { ok: true, state: "already", element: describeElement(button) };
   button.scrollIntoView({ block: "center", behavior: "instant" });
-  button.click();
+  safeClick(button);
   // 点击后轮询确认变为已收藏态；未确认不重复点击，避免把已收藏点成取消收藏。
   const confirmed = await waitFor(() => isFavorited(findFavoriteButton()), 3000);
   return confirmed
-    ? { ok: true, state: "favorited" }
-    : { ok: false, state: "favorite_unconfirmed" };
+    ? { ok: true, state: "favorited", element: describeElement(button) }
+    : { ok: false, state: "favorite_unconfirmed", element: describeElement(button) };
 }
 
 
