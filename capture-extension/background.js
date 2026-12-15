@@ -119,12 +119,22 @@ async function favorite(tab, limit, threshold, resume = null) {
   });
   let hasNext = true;
   let previousPageKey = "";
+  let previousStartHandled = false;
   while (favoriteRunning && hasNext && (!limit || sequence < limit)) {
     const result = await collectPage(tab.id, previousPageKey);
     const currentPageKey = pageKey(result.jobs);
     if (currentPageKey && currentPageKey === previousPageKey) break;
     previousPageKey = currentPageKey;
-    const jobs = result.jobs.filter((item) => !seen.has(item.url));
+    let jobs = result.jobs.filter((item) => !seen.has(item.url));
+    // 首次进入列表时，从右侧详情面板当前显示的岗位开始，而不是总从第一个开始。
+    if (!resume && !previousStartHandled) {
+      previousStartHandled = true;
+      try {
+        const selected = await sendTab(tab.id, { type: "current_selected" });
+        const startIndex = selected?.url ? jobs.findIndex((job) => job.url === selected.url) : -1;
+        if (startIndex > 0) jobs = [...jobs.slice(startIndex), ...jobs.slice(0, startIndex)];
+      } catch { /* 选不中就从第一个开始 */ }
+    }
     for (const item of jobs) {
       if (!favoriteRunning || (limit && sequence >= limit)) break;
       seen.add(item.url);

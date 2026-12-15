@@ -24,6 +24,13 @@ function collectJobs() {
 function detailPanelText() {
   const scope = favoriteScope();
   if (!scope) return "";
+  // 优先取 JD 正文（竞品 Boss-Plus 使用 .job-sec-text），避免把 HR 信息、公司信息
+  // 等整面板噪音喂给评分；取不到时退回整个详情面板文本。
+  const sections = [...scope.querySelectorAll(".job-sec-text")];
+  if (sections.length) {
+    const text = sections.map((node) => (node.innerText || "").trim()).filter(Boolean).join("\n").trim();
+    if (text) return text;
+  }
   return (scope.innerText || "").replace(/\r/g, "").trim();
 }
 
@@ -87,12 +94,22 @@ function clickJob(link) {
   link.click();
 }
 
-// 收藏按钮位于右侧岗位详情面板内；BOSS 不同版本可能把详情放在 .job-detail-box 或页面其他容器里。
+// 收藏按钮与 JD 文本位于右侧岗位详情面板内。BOSS 各版本容器类名不同，
+// 这里采用竞品 Boss-Plus 验证过的候选集合（按从具体到宽泛的顺序匹配）。
+const DETAIL_SCOPE_SELECTORS = [
+  ".job-detail-section",
+  ".job-detail-box",
+  ".job-detail-card",
+  ".job-detail-container",
+  ".job-detail",
+];
+
 function favoriteScope() {
-  return document.querySelector(".job-detail-box")
-    || document.querySelector(".job-detail-container")
-    || document.querySelector(".job-detail")
-    || null;
+  for (const selector of DETAIL_SCOPE_SELECTORS) {
+    const scope = document.querySelector(selector);
+    if (scope) return scope;
+  }
+  return null;
 }
 
 function findFavoriteButton() {
@@ -136,6 +153,23 @@ function detailPanelHasJob(link) {
   const title = String(hint).replace(/\s+/g, " ").trim().split(" ")[0];
   if (!title) return false;
   return (scope.innerText || "").includes(title);
+}
+
+// 判断当前右侧详情面板显示的是哪个岗位（列表中的链接）。
+// BOSS 列表页没有可靠的“选中”类名，改为用详情面板标题与列表卡片标题匹配。
+function currentDetailJobUrl() {
+  const scope = favoriteScope();
+  if (!scope) return null;
+  const panelText = (scope.innerText || "").replace(/\s+/g, " ");
+  if (!panelText) return null;
+  for (const link of document.querySelectorAll('a[href*="/job_detail/"]')) {
+    const url = canonical(link.href);
+    if (!url) continue;
+    const card = link.closest("li, article, .job-card, .job-list-item, .job-card-wrapper") || link;
+    const title = String((card.innerText || "").replace(/\s+/g, " ").trim().split(" ")[0] || "");
+    if (title && title.length >= 2 && panelText.includes(title)) return url;
+  }
+  return null;
 }
 
 function describeElement(element) {
@@ -264,9 +298,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   else if (message.type === "detail_state") {
     sendResponse({ ready: detailReady(), favorited: isFavorited(findFavoriteButton()) });
   }
+  else if (message.type === "current_selected") {
+    sendResponse({ url: currentDetailJobUrl() });
+  }
   else if (message.type === "read_detail") {
     const text = detailPanelText();
-    const fields = parseJobFields(text, message.title_hint);
+    // 字段解析用整个面板文本（薪资/公司/经验等不在 JD 正文里），JD 正文只取 .job-sec-text。
+    const panel = favoriteScope()?.innerText || text;
+    const fields = parseJobFields(panel, message.title_hint);
     sendResponse({ ok: Boolean(text), detail_text: text, fields });
   }
   else if (message.type === "favorite_job") {
