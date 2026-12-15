@@ -157,6 +157,13 @@ async function favorite(tab, limit, threshold, resume = null) {
           });
           const numeric = typeof score.score === "number" ? score.score : null;
           const thresholdValue = Number(threshold);
+          await sendTab(tab.id, {
+            type: "set_score_badge",
+            url: item.url,
+            score: numeric,
+            threshold: thresholdValue,
+            state: numeric === null || numeric < threshold ? "below_threshold" : "pass",
+          }).catch(() => {});
           if (numeric === null || numeric < threshold) {
             outcome = { state: "below_threshold", score: numeric, threshold: thresholdValue, recommendation: score.recommendation, reason: numeric === null ? "no_score" : "below_threshold" };
             skippedCount += 1;

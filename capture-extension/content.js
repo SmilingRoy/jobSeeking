@@ -89,8 +89,89 @@ function detailScroller() {
   })[0] || null;
 }
 
+// ---------- 岗位分数角标 ----------
+// 在每个岗位卡片右上角显示评分（过不过阈值都显示，方便对比）。
+const BADGE_CLASS = "jl-score-badge";
+
+function ensureBadgeStyle() {
+  if (document.getElementById("jl-score-badge-style")) return;
+  const style = document.createElement("style");
+  style.id = "jl-score-badge-style";
+  style.textContent = `
+    .${BADGE_CLASS} {
+      position: absolute; top: 6px; right: 6px; z-index: 20;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 34px; padding: 2px 7px; border-radius: 10px;
+      font: 600 12px/1.4 -apple-system, "PingFang SC", sans-serif;
+      color: #fff; background: #6b7280; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+      pointer-events: none; letter-spacing: .02em; white-space: nowrap;
+    }
+    .${BADGE_CLASS}.jl-pass { background: #16a34a; }
+    .${BADGE_CLASS}.jl-fail { background: #dc2626; }
+    .${BADGE_CLASS}.jl-none { background: #6b7280; }
+  `;
+  document.documentElement.appendChild(style);
+}
+
+function findCardByUrl(url) {
+  const target = canonical(url);
+  if (!target) return null;
+  const link = [...document.querySelectorAll('a[href*="/job_detail/"]')].find((item) => canonical(item.href) === target);
+  if (!link) return null;
+  return jobCardElement(link);
+}
+
+function applyScoreBadge({ url, score, threshold, state }) {
+  const card = findCardByUrl(url);
+  if (!card) return false;
+  ensureBadgeStyle();
+  const position = getComputedStyle(card).position;
+  if (position === "static") card.style.position = "relative";
+  let badge = card.querySelector(`.${BADGE_CLASS}`);
+  if (!badge) {
+    badge = document.createElement("span");
+    badge.className = BADGE_CLASS;
+    card.appendChild(badge);
+  }
+  const numeric = typeof score === "number" ? score : null;
+  let cls = "jl-none";
+  let text = "无分";
+  if (numeric !== null) {
+    const passed = typeof threshold === "number" ? numeric >= threshold : state === "favorited" || state === "already";
+    cls = passed ? "jl-pass" : "jl-fail";
+    text = `${numeric}${passed ? " ✓" : ""}`;
+  }
+  badge.className = `${BADGE_CLASS} ${cls}`;
+  badge.textContent = text;
+  return true;
+}
+
+function jobCardElement(link) {
+  return link.closest("li, article, .job-card, .job-list-item, .job-card-wrapper") || link;
+}
+
+// 让岗位卡片在左侧列表中精确居中显示。
+// 先用 scrollIntoView 兜底，再按列表容器手动计算偏移，避免嵌套滚动容器下“居中”不生效。
+function centerCardInList(link) {
+  const card = jobCardElement(link);
+  card.scrollIntoView({ block: "center", behavior: "instant" });
+  const scroller = listScroller();
+  if (!scroller) return;
+  const cardRect = card.getBoundingClientRect();
+  const scrollerRect = scroller === document.scrollingElement
+    ? { top: 0, height: window.innerHeight }
+    : scroller.getBoundingClientRect();
+  const viewportCenter = scrollerRect.top + scrollerRect.height / 2;
+  const cardCenter = cardRect.top + cardRect.height / 2;
+  const delta = cardCenter - viewportCenter;
+  if (Math.abs(delta) > 2) {
+    if (scroller === document.scrollingElement) window.scrollBy({ top: delta, behavior: "instant" });
+    else scroller.scrollTop += delta;
+  }
+}
+
 function clickJob(link) {
-  link.closest("li, article, .job-card, .job-list-item, .job-card-wrapper")?.scrollIntoView({ block: "center", behavior: "instant" });
+  centerCardInList(link);
   link.click();
 }
 
@@ -297,6 +378,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   else if (message.type === "detail_state") {
     sendResponse({ ready: detailReady(), favorited: isFavorited(findFavoriteButton()) });
+  }
+  else if (message.type === "set_score_badge") {
+    sendResponse({ ok: applyScoreBadge(message) });
   }
   else if (message.type === "current_selected") {
     sendResponse({ url: currentDetailJobUrl() });
