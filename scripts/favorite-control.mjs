@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 const action = process.argv[2] || "favorite-status";
-const bridge = process.env.OCR_BRIDGE_URL || "http://127.0.0.1:4318";
+const bridge = process.env.FAVORITE_BRIDGE_URL || "http://127.0.0.1:4318";
 const args = process.argv.slice(3);
 const limitIndex = args.indexOf("--limit");
 const limit = limitIndex >= 0 ? Number(args[limitIndex + 1]) : 0;

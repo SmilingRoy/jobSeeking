@@ -9,7 +9,7 @@ async function startBridge(port, dir) {
   const child = spawn(process.execPath, ["scripts/favorite-bridge.mjs"], {
     env: {
       ...process.env,
-      OCR_BRIDGE_PORT: String(port),
+      FAVORITE_BRIDGE_PORT: String(port),
       FAVORITE_RUNS_DIR: join(dir, "favorite-runs"),
     },
     stdio: ["ignore", "pipe", "pipe"],

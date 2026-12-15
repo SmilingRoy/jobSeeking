@@ -12,7 +12,7 @@ import {
   upsertFavoriteJob,
 } from "./lib/favorite-store.mjs";
 
-const port = Number(process.env.OCR_BRIDGE_PORT || 4318);
+const port = Number(process.env.FAVORITE_BRIDGE_PORT || 4318);
 const favoriteRoot = resolve(process.env.FAVORITE_RUNS_DIR || "outputs/favorite-runs");
 const control = { pending: null, active: false, run_id: null, target: 0, count: 0, phase: "idle", message: "" };
 const favoriteControl = { active: false, run_id: null, target: 0, count: 0, favorited: 0, already: 0, skipped: 0, failed: 0, phase: "idle", message: "" };

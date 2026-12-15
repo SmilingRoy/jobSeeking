@@ -45,14 +45,14 @@ async function collectPage(tabId, previousKey = "") {
 // ---------- 自动收藏 ----------
 // 收藏只作用于 BOSS 岗位列表页的详情面板，不发送任何沟通消息。
 // 每个岗位之间随机停顿，避免操作过于规律。
-const FAVORITE_SEEN_KEY = "ocr_favorite_seen_urls";
-const FAVORITE_CHECKPOINT_KEY = "ocr_favorite_checkpoint";
+const FAVORITE_SEEN_KEY = "favorite_seen_urls";
+const FAVORITE_CHECKPOINT_KEY = "favorite_checkpoint";
 const FAVORITE_SETTLE_MIN = 5000;
 const FAVORITE_SETTLE_MAX = 12000;
 
 let favoriteRunning = false;
 let favoriteRunId = null;
-const FAVORITE_THRESHOLD_KEY = "ocr_favorite_score_threshold";
+const FAVORITE_THRESHOLD_KEY = "favorite_score_threshold";
 const DEFAULT_FAVORITE_THRESHOLD = 80;
 
 async function loadFavoriteThreshold() {
@@ -257,10 +257,30 @@ async function pollControl() {
   }
 }
 
-chrome.runtime.onInstalled.addListener(() => chrome.alarms.create("ocr-control", { periodInMinutes: 0.5 }));
-chrome.runtime.onStartup.addListener(() => chrome.alarms.create("ocr-control", { periodInMinutes: 0.5 }));
-chrome.alarms.create("ocr-control", { periodInMinutes: 0.5 });
-chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === "ocr-control") pollControl(); });
+// 清理旧版（OCR 采集时期）遗留的存储键与定时器，避免重置后的配置互相干扰。
+async function clearLegacyState() {
+  try {
+    await chrome.storage.local.remove([
+      "ocr_favorite_score_threshold",
+      "ocr_favorite_seen_urls",
+      "ocr_favorite_checkpoint",
+      "ocr_capture_checkpoint",
+      "ocr_capture_seen_urls",
+    ]);
+    await chrome.alarms.clear("ocr-control");
+  } catch { /* ignore */ }
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  clearLegacyState();
+  chrome.alarms.create("favorite-control", { periodInMinutes: 0.5 });
+});
+chrome.runtime.onStartup.addListener(() => {
+  clearLegacyState();
+  chrome.alarms.create("favorite-control", { periodInMinutes: 0.5 });
+});
+chrome.alarms.create("favorite-control", { periodInMinutes: 0.5 });
+chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === "favorite-control") pollControl(); });
 pollControl();
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

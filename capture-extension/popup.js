@@ -1,6 +1,6 @@
 const favoriteStatus = document.querySelector("#favoriteStatus");
 const favoriteThreshold = document.querySelector("#favoriteThreshold");
-const THRESHOLD_KEY = "ocr_favorite_score_threshold";
+const THRESHOLD_KEY = "favorite_score_threshold";
 let timer; // 轮询状态的定时器句柄；保留以便页面卸载时可 clearInterval
 
 function renderFavorite(value) {
